@@ -82,7 +82,8 @@ public sealed class AwsBootstrapAppIdentityProvisioner(
 		var userName = await ResolveUserNameAsync(cancellationToken).ConfigureAwait(false);
 		var response = await iam.ListAccessKeysAsync(
 			new ListAccessKeysRequest { UserName = userName }, cancellationToken).ConfigureAwait(false);
-		return response.AccessKeyMetadata.Select(k => k.AccessKeyId).ToList();
+		// AWS SDK v4는 빈 목록을 null로 돌려준다.
+		return (response.AccessKeyMetadata ?? []).Select(k => k.AccessKeyId).ToList();
 	}
 
 	public async Task DeleteAccessKeyAsync(string accessKeyId, CancellationToken cancellationToken = default)

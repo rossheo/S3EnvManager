@@ -7,7 +7,8 @@ public sealed class SharedSecretReferenceService(
 	ApplicationDbContext db,
 	ISecretBundleService bundleService,
 	IAppSecretKeyCipher cipher,
-	IAuditLogger auditLogger)
+	IAuditLogger auditLogger,
+	TimeProvider timeProvider)
 	: ISharedSecretReferenceService
 {
 	public async Task<IReadOnlyList<SharedSecretSummary>> ListReferencableAsync(
@@ -128,11 +129,12 @@ public sealed class SharedSecretReferenceService(
 		return outcome;
 	}
 
-	public async Task DetachAsync(
+	public async Task<DateTimeOffset?> DetachAsync(
 		Guid envId, bool isOverwriteBundle, string keyName, string? actorUserId,
 		CancellationToken cancellationToken = default)
 	{
 		var reference = await db.SharedSecretReferences
+			.Include(r => r.SharedSecret)
 			.SingleAsync(
 				r => r.EnvId == envId && r.IsOverwriteBundle == isOverwriteBundle && r.KeyName == keyName,
 				cancellationToken)
@@ -142,6 +144,8 @@ public sealed class SharedSecretReferenceService(
 			.Select(e => e.AppId)
 			.SingleAsync(cancellationToken).ConfigureAwait(false);
 
+		await SharedSecretExpirationPromotion.PromoteAsync(
+			db, reference.SharedSecret!, [reference], timeProvider, cancellationToken).ConfigureAwait(false);
 		db.SharedSecretReferences.Remove(reference);
 		await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -150,5 +154,10 @@ public sealed class SharedSecretReferenceService(
 		await auditLogger.LogAsync(
 			AuditEventTypes.SharedSecretReferenceDetached, actorUserId, appId, details, cancellationToken)
 			.ConfigureAwait(false);
+
+		return await db.KeyExpirations.AsNoTracking()
+			.Where(k => k.EnvId == envId && k.IsOverwriteBundle == isOverwriteBundle && k.KeyName == keyName)
+			.Select(k => (DateTimeOffset?)k.ExpiresAt)
+			.SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 	}
 }

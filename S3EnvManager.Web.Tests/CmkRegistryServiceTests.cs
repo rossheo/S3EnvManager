@@ -416,6 +416,64 @@ public class CmkRegistryServiceTests
 		Assert.DoesNotContain(adminArnB, kmsAdmin.DeletionScheduledArns);
 	}
 
+	// 읽지 못한 버전을 "참조 없음"으로 보면, 그 버전을 감싼 KMS 키의 삭제가 예약된다.
+	[Fact]
+	public async Task RemoveAsync_AdminRole_Aborts_WhenVersionCannotBeRead()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		await ResetSharedCmkStateAsync();
+		var store = new FakeSecretObjectStore();
+		var kms = new FakeKmsKeyOperations();
+		var kmsAdmin = new FakeKmsKeyAdministration();
+		await new PrimaryStorageSettingsStore(CreateDbContext(), TimeProvider.System)
+			.SaveAsync(null, TestBucket);
+		var registryService = new CmkRegistryService(
+			CreateDbContext(), new AuditLogger(CreateDbContext(), TimeProvider.System),
+			new FakeAppCredentialProvisioner(), store, kms, new FakeBootstrapAppIdentityProvisioner(),
+			new PrimaryStorageSettingsStore(CreateDbContext(), TimeProvider.System),
+			kmsAdmin, TimeProvider.System);
+		var oldAdminArn = NewFakeArn();
+		var oldAdmin = await registryService.RegisterAsync(CmkRole.Admin, oldAdminArn);
+		await registryService.RegisterAsync(CmkRole.App, NewFakeArn());
+
+		await using var db = CreateDbContext();
+		var app = new App
+		{
+			Id = Guid.NewGuid(),
+			Name = "cmk-read-fail-" + Guid.NewGuid().ToString("N")[..8],
+			CreatedAt = DateTimeOffset.UtcNow,
+		};
+		var env = new Env { Id = Guid.NewGuid(), AppId = app.Id, Name = EnvName.Dev };
+		app.Envs.Add(env);
+		db.Apps.Add(app);
+		await db.SaveChangesAsync();
+		var bundleService = new SecretBundleService(
+			CreateDbContext(), store, kms, kms, new AuditLogger(CreateDbContext(), TimeProvider.System),
+			new PrimaryStorageSettingsStore(CreateDbContext(), TimeProvider.System), TimeProvider.System);
+		var v1 = new Dictionary<string, string> { ["FOO"] = "1" };
+		var saved = Assert.IsType<SaveSuccess>(
+			await bundleService.SaveAsync(env.Id, new Dictionary<string, string>(), null, v1));
+		Assert.IsType<SaveSuccess>(await bundleService.SaveAsync(
+			env.Id, v1, saved.NewETag, new Dictionary<string, string> { ["FOO"] = "2" }));
+
+		var newAdmin = await registryService.RegisterAsync(CmkRole.Admin, NewFakeArn());
+		await registryService.PromoteAsync(newAdmin.CmkId);
+
+		store.FailVersionReads = true;
+		await Assert.ThrowsAsync<IOException>(() => registryService.RemoveAsync(oldAdmin.CmkId));
+		Assert.DoesNotContain(oldAdminArn, kmsAdmin.DeletionScheduledArns);
+		Assert.True(await db.CmkRegistrations.AsNoTracking().AnyAsync(c => c.CmkId == oldAdmin.CmkId));
+
+		// 일시 오류가 풀리면 같은 제거를 다시 실행해 끝낼 수 있어야 한다.
+		store.FailVersionReads = false;
+		await registryService.RemoveAsync(oldAdmin.CmkId);
+		Assert.Contains(oldAdminArn, kmsAdmin.DeletionScheduledArns);
+	}
+
 	[Fact]
 	public async Task RemoveAsync_RejectsActiveCmk_ForBothRoles()
 	{

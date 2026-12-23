@@ -16,5 +16,5 @@ public sealed class KeyExpirationNotificationBackgroundService(
 			services.GetRequiredService<ApplicationDbContext>(),
 			services.GetRequiredService<IDiscordNotifier>(),
 			services.GetRequiredService<IDataProtectionProvider>(),
-			services.GetRequiredService<TimeProvider>(), cancellationToken);
+			services.GetRequiredService<TimeProvider>(), logger, cancellationToken);
 }

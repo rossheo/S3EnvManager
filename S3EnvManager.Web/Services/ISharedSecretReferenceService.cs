@@ -28,8 +28,9 @@ public interface ISharedSecretReferenceService
 		CancellationToken cancellationToken = default);
 
 	// 사용자가 명시적으로 "연결 해제"를 눌렀을 때 - 값은 이미 번들에 materialize돼 있으므로
-	// 참조 행만 지우면 그 키는 평범한 자체 소유 키가 된다(재저장 불필요).
-	Task DetachAsync(
+	// 참조 행만 지우면 그 키는 평범한 자체 소유 키가 된다(재저장 불필요). SharedSecret의 만료일은
+	// 자체 만료일로 이어받으며, 반환값은 해제 후 그 키의 만료일이다.
+	Task<DateTimeOffset?> DetachAsync(
 		Guid envId, bool isOverwriteBundle, string keyName, string? actorUserId,
 		CancellationToken cancellationToken = default);
 }

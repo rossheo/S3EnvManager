@@ -124,6 +124,53 @@ public class DbBackupAccountTests
 		await newConnection.OpenAsync();
 	}
 
+	// 저장이 실패했는데 실제 비밀번호만 바뀌면, 화면의 비밀번호로는 접속할 수 없게 된다.
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task RotateNowAsync_KeepsOldPasswordWorking_WhenRotationFails(bool failOnEncrypt)
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		await using var db = CreateDbContext();
+		await EnsureActiveAdminCmkAsync(db);
+		var kms = new FakeKmsKeyOperations();
+		DbBackupAccountService CreateService(IAppSecretKeyCipher cipher) => new(
+			CreateDbContext(), cipher, new AuditLogger(CreateDbContext(), TimeProvider.System),
+			NullLogger<DbBackupAccountService>.Instance, TimeProvider.System);
+		var service = CreateService(CreateSecretKeyCipher(kms));
+		await service.RotateNowAsync();
+		var before = await service.RevealCurrentPasswordAsync();
+
+		await Assert.ThrowsAnyAsync<Exception>(
+			() => CreateService(new BrokenCipher(failOnEncrypt)).RotateNowAsync());
+
+		Assert.Equal(before, await service.RevealCurrentPasswordAsync());
+		var builder = new NpgsqlConnectionStringBuilder(PostgresConnectionString)
+		{
+			Username = "s3envmanager_backup_readonly", Password = before, Pooling = false,
+		};
+		await using var connection = new NpgsqlConnection(builder.ConnectionString);
+		await connection.OpenAsync();
+	}
+
+	// 암호화에서 실패하거나, 존재하지 않는 데이터 키 ID를 돌려줘 ALTER ROLE 뒤의 저장(FK)에서 실패하게 한다.
+	private sealed class BrokenCipher(bool failOnEncrypt) : IAppSecretKeyCipher
+	{
+		public Task<(byte[] Ciphertext, Guid DataKeyId)> EncryptAsync(
+			string secretKey, CancellationToken cancellationToken = default) =>
+			failOnEncrypt
+				? throw new InvalidOperationException("KMS 오류 흉내")
+				: Task.FromResult((new byte[] { 1 }, Guid.NewGuid()));
+
+		public Task<string> DecryptAsync(
+			byte[] ciphertext, Guid dataKeyId, CancellationToken cancellationToken = default) =>
+			throw new NotSupportedException();
+	}
+
 	// SQL 텍스트는 EF Information 로그에 그대로 남는다.
 	[Fact]
 	public async Task RotateNowAsync_DoesNotWritePlaintextPasswordToSqlLog()

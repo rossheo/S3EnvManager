@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using S3EnvManager.Database;
@@ -19,9 +20,18 @@ public sealed class UserNotificationSettingsService(
 			return new UserNotificationSettingsInfo(null, null);
 		}
 
-		var webhookUrl = stored.ProtectedDiscordWebhookUrl is null
-			? null
-			: Protector().Unprotect(stored.ProtectedDiscordWebhookUrl);
+		string? webhookUrl = null;
+		if (stored.ProtectedDiscordWebhookUrl is not null)
+		{
+			try
+			{
+				webhookUrl = Protector().Unprotect(stored.ProtectedDiscordWebhookUrl);
+			}
+			catch (CryptographicException)
+			{
+				// 키링이 바뀌어 못 읽는 값이다 - 화면이 열려야 새 웹훅을 다시 입력할 수 있다.
+			}
+		}
 		return new UserNotificationSettingsInfo(webhookUrl, stored.NotifyDaysBeforeExpiration);
 	}
 

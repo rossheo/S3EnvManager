@@ -253,7 +253,17 @@ public sealed class SecretBundleService(
 			bucket, key, includeActorEmail: true, maxVersions: HistoryPageSize,
 			cancellationToken: cancellationToken)
 			.ConfigureAwait(false);
-		return versions.OrderByDescending(v => v.LastModified).ToList();
+		// 정리(purge)된 App의 이름을 다시 쓰면 같은 키에 옛 App의 noncurrent 버전이 남아 있을 수 있다 -
+		// 이 App의 이력이 아니므로 뺀다. 경계는 이 App의 CreatedAt이 아니라 옛 App의 DeletedAt이다:
+		// 삭제 후 60일간은 저장이 없어, S3와 서버의 시계가 조금 어긋나도 정상 버전을 숨기지 않는다.
+		var appName = env.App!.Name;
+		var previousOwnerDeletedAt = await db.Apps.AsNoTracking()
+			.Where(a => a.Name == appName && a.Id != env.AppId && a.PurgedAt != null)
+			.MaxAsync(a => a.DeletedAt, cancellationToken).ConfigureAwait(false);
+		return versions
+			.Where(v => previousOwnerDeletedAt is null || v.LastModified > previousOwnerDeletedAt)
+			.OrderByDescending(v => v.LastModified)
+			.ToList();
 	}
 
 	public async Task<IReadOnlyDictionary<string, string>> LoadVersionAsync(

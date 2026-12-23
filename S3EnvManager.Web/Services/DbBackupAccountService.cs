@@ -61,9 +61,8 @@ public sealed class DbBackupAccountService(
 			.SqlQueryRaw<Int32>("SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = {0}", RoleName)
 			.ToListAsync(cancellationToken).ConfigureAwait(false)).Count > 0;
 
-		// Postgres DDL은 식별자를 바인드 파라미터로 받을 수 없다. RoleName은 코드 상수,
-		// verifier는 base64와 구분자만으로 이루어져 사용자 입력 삽입 위험이 없으므로 EF1002 경고를
-		// 의도적으로 끈다.
+		// Postgres DDL은 식별자를 바인드 파라미터로 받을 수 없다. RoleName은 코드 상수라 사용자 입력
+		// 삽입 위험이 없으므로 EF1002 경고를 의도적으로 끈다.
 #pragma warning disable EF1002
 		if (!roleExists)
 		{
@@ -77,11 +76,44 @@ public sealed class DbBackupAccountService(
 				// 여러 인스턴스 동시 기동으로 인한 체크-후-생성 경쟁 - 다른 인스턴스가 이미 생성함.
 			}
 		}
+#pragma warning restore EF1002
 
+		// KMS를 쓰는 암호화를 먼저 끝내고, 실제 비밀번호 변경과 저장은 한 트랜잭션으로 묶는다(Postgres는
+		// ALTER ROLE/GRANT도 롤백한다) - 중간에 실패해도 실제 비밀번호와 저장된 값이 어긋나지 않는다.
 		var password = GenerateSafePassword();
+		var (ciphertext, dataKeyId) = await secretKeyCipher.EncryptAsync(password, cancellationToken)
+			.ConfigureAwait(false);
+
+		// NpgsqlRetryingExecutionStrategy는 수동 트랜잭션을 재시도 단위 밖에서 여는 것을 허용하지
+		// 않으므로 시작~커밋 전체를 delegate 안에 넣는다.
+		var strategy = db.Database.CreateExecutionStrategy();
+		await strategy.ExecuteAsync(async () =>
+		{
+			db.ChangeTracker.Clear();
+			await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken)
+				.ConfigureAwait(false);
+			try
+			{
+				await ApplyPasswordAsync(password, ciphertext, dataKeyId, cancellationToken)
+					.ConfigureAwait(false);
+				await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+			}
+			catch
+			{
+				// 롤백된 비밀번호를 같은 컨텍스트의 다음 SaveChanges가 뒤늦게 저장하지 않게 한다.
+				db.ChangeTracker.Clear();
+				throw;
+			}
+		}).ConfigureAwait(false);
+	}
+
+	private async Task ApplyPasswordAsync(
+		string password, byte[] ciphertext, Guid dataKeyId, CancellationToken cancellationToken)
+	{
 		// SQL 텍스트는 EF 로그/트레이싱/Postgres 서버 로그에 그대로 남으므로 평문 대신 SCRAM verifier를
 		// 보낸다(psql의 \password와 같은 방식 - 서버는 이 형식을 다시 해시하지 않고 그대로 저장한다).
 		var verifier = BuildScramSha256Verifier(password);
+#pragma warning disable EF1002 // RoleName은 코드 상수, verifier는 base64와 구분자뿐이다.
 		await db.Database.ExecuteSqlRawAsync(
 			$"ALTER ROLE \"{RoleName}\" WITH PASSWORD '{verifier}'",
 			cancellationToken).ConfigureAwait(false);
@@ -89,8 +121,6 @@ public sealed class DbBackupAccountService(
 
 		await ReapplyGrantsAsync(cancellationToken).ConfigureAwait(false);
 
-		var (ciphertext, dataKeyId) = await secretKeyCipher.EncryptAsync(password, cancellationToken)
-			.ConfigureAwait(false);
 		var existing = await db.DbBackupAccountCredentials
 			.SingleOrDefaultAsync(c => c.Id == DbBackupAccountCredential.SingletonId, cancellationToken)
 			.ConfigureAwait(false);

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using S3EnvManager.Database;
 using S3EnvManager.Database.Models;
 using S3EnvManager.Sops;
@@ -40,7 +41,8 @@ public class KeyExpirationNotificationServiceTests
 
 		var notifier = new FakeDiscordNotifier();
 		await KeyExpirationNotificationService.CheckAndNotifyAsync(
-			db, notifier, DataProtection, timeProvider, CancellationToken.None);
+			db, notifier, DataProtection, timeProvider, NullLogger.Instance,
+			CancellationToken.None);
 
 		// 다른 테스트가 남긴 사용자에게도 별도로 알림이 갈 수 있으므로(같은 Postgres를 공유),
 		// 이 테스트의 웹훅 URL로 온 발송만 골라 확인한다.
@@ -72,7 +74,8 @@ public class KeyExpirationNotificationServiceTests
 
 		var notifier = new FakeDiscordNotifier();
 		await KeyExpirationNotificationService.CheckAndNotifyAsync(
-			db, notifier, DataProtection, timeProvider, CancellationToken.None);
+			db, notifier, DataProtection, timeProvider, NullLogger.Instance,
+			CancellationToken.None);
 
 		var sent = Assert.Single(notifier.Sent, s => s.WebhookUrl == webhookUrl);
 		Assert.Contains("EXACT_BOUNDARY", sent.Content);
@@ -108,7 +111,8 @@ public class KeyExpirationNotificationServiceTests
 
 		var notifier = new FakeDiscordNotifier();
 		await KeyExpirationNotificationService.CheckAndNotifyAsync(
-			db, notifier, DataProtection, timeProvider, CancellationToken.None);
+			db, notifier, DataProtection, timeProvider, NullLogger.Instance,
+			CancellationToken.None);
 
 		Assert.DoesNotContain(notifier.Sent, s => s.WebhookUrl == webhookUrl);
 	}
@@ -144,7 +148,8 @@ public class KeyExpirationNotificationServiceTests
 
 		var notifier = new FakeDiscordNotifier();
 		await KeyExpirationNotificationService.CheckAndNotifyAsync(
-			db, notifier, DataProtection, timeProvider, CancellationToken.None);
+			db, notifier, DataProtection, timeProvider, NullLogger.Instance,
+			CancellationToken.None);
 
 		var sent = Assert.Single(notifier.Sent, s => s.WebhookUrl == webhookUrl);
 		Assert.Contains("[공유]", sent.Content);
@@ -184,9 +189,85 @@ public class KeyExpirationNotificationServiceTests
 
 		var notifier = new FakeDiscordNotifier();
 		await KeyExpirationNotificationService.CheckAndNotifyAsync(
-			db, notifier, DataProtection, new FakeTimeProvider(now), CancellationToken.None);
+			db, notifier, DataProtection, new FakeTimeProvider(now), NullLogger.Instance,
+			CancellationToken.None);
 
 		Assert.Equal(expectSent, notifier.Sent.Any(s => s.WebhookUrl == webhookUrl));
+	}
+
+	[Fact]
+	public async Task Skips_KeysOfDeletedApps()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var now = DateTimeOffset.UtcNow;
+		await using var db = CreateDbContext();
+		await ResetNotificationTablesAsync(db);
+		var (app, env) = await RegisterAppAsync(db);
+		app.DeletedAt = now;
+		var user = await RegisterUserAsync(db);
+		await SetUserNotificationSettingsAsync(db, user.Id, UniqueWebhookUrl(), dDayDays: 7);
+		AddExpiration(db, env.Id, "SOON", now.AddDays(3));
+		await db.SaveChangesAsync();
+
+		var notifier = new FakeDiscordNotifier();
+		await KeyExpirationNotificationService.CheckAndNotifyAsync(
+			db, notifier, DataProtection, new FakeTimeProvider(now), NullLogger.Instance,
+			CancellationToken.None);
+
+		Assert.Empty(notifier.Sent);
+	}
+
+	[Fact]
+	public async Task UnreadableWebhookOfOneUser_DoesNotBlockOthers_AndCanBeReentered()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var now = DateTimeOffset.UtcNow;
+		await using var db = CreateDbContext();
+		await ResetNotificationTablesAsync(db);
+		var (_, env) = await RegisterAppAsync(db);
+		AddExpiration(db, env.Id, "SOON", now.AddDays(3));
+
+		// 조회 순서와 무관하게 검증하려고 정상 사용자를 앞뒤로 둔다.
+		var expectedUrls = new List<string>();
+		ApplicationUser? broken = null;
+		for (var i = 0; i < 3; i++)
+		{
+			var user = await RegisterUserAsync(db);
+			var webhookUrl = UniqueWebhookUrl();
+			await SetUserNotificationSettingsAsync(db, user.Id, webhookUrl, dDayDays: 7);
+			if (i == 1)
+			{
+				broken = user;
+				(await db.UserNotificationSettings.SingleAsync(s => s.UserId == user.Id))
+					.ProtectedDiscordWebhookUrl =
+						new EphemeralDataProtectionProvider().CreateProtector("other").Protect(webhookUrl);
+			}
+			else
+			{
+				expectedUrls.Add(webhookUrl);
+			}
+		}
+		await db.SaveChangesAsync();
+
+		var notifier = new FakeDiscordNotifier();
+		await KeyExpirationNotificationService.CheckAndNotifyAsync(
+			db, notifier, DataProtection, new FakeTimeProvider(now), NullLogger.Instance,
+			CancellationToken.None);
+
+		Assert.Equal(expectedUrls.Order(), notifier.Sent.Select(s => s.WebhookUrl).Order());
+
+		var settings = await new UserNotificationSettingsService(db, DataProtection, TimeProvider.System)
+			.GetAsync(broken!.Id);
+		Assert.Null(settings.WebhookUrl);
+		Assert.Equal(7, settings.NotifyDaysBeforeExpiration);
 	}
 
 	[Fact]
@@ -211,7 +292,8 @@ public class KeyExpirationNotificationServiceTests
 
 		var notifier = new FakeDiscordNotifier();
 		await KeyExpirationNotificationService.CheckAndNotifyAsync(
-			db, notifier, DataProtection, timeProvider, CancellationToken.None);
+			db, notifier, DataProtection, timeProvider, NullLogger.Instance,
+			CancellationToken.None);
 
 		Assert.DoesNotContain(notifier.Sent, s => s.WebhookUrl == webhookUrl);
 	}

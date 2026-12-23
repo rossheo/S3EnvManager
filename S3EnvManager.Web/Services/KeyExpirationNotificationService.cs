@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using S3EnvManager.Database;
@@ -14,6 +15,7 @@ public static class KeyExpirationNotificationService
 		IDiscordNotifier notifier,
 		IDataProtectionProvider dataProtectionProvider,
 		TimeProvider timeProvider,
+		ILogger logger,
 		CancellationToken cancellationToken)
 	{
 		var now = timeProvider.GetUtcNow();
@@ -46,7 +48,9 @@ public static class KeyExpirationNotificationService
 			var expiring = await db.KeyExpirations.AsNoTracking()
 				.Where(k => k.ExpiresAt <= cutoff)
 				.Join(db.Envs.AsNoTracking(), k => k.EnvId, e => e.Id, (k, e) => new { k, e })
-				.Join(db.Apps.AsNoTracking(), ke => ke.e.AppId, a => a.Id, (ke, a) => new
+				.Join(
+					db.Apps.AsNoTracking().Where(a => a.DeletedAt == null),
+					ke => ke.e.AppId, a => a.Id, (ke, a) => new
 				{
 					ke.k.KeyName,
 					ke.k.ExpiresAt,
@@ -84,7 +88,18 @@ public static class KeyExpirationNotificationService
 			var content = $"**키 만료 알림** (D-Day {settings.NotifyDaysBeforeExpiration}일 설정)\n" +
 				string.Join("\n", lines.Concat(sharedLines));
 
-			var webhookUrl = protector.Unprotect(settings.ProtectedDiscordWebhookUrl!);
+			string webhookUrl;
+			try
+			{
+				webhookUrl = protector.Unprotect(settings.ProtectedDiscordWebhookUrl!);
+			}
+			catch (CryptographicException ex)
+			{
+				// 키링이 바뀌어 못 읽는 웹훅 하나가 다른 사용자의 알림까지 막으면 안 된다.
+				logger.LogWarning(ex,
+					"사용자 {UserId}의 Discord 웹훅을 복호화하지 못해 만료 알림을 건너뜁니다.", settings.UserId);
+				continue;
+			}
 			await notifier.SendAsync(webhookUrl, content, cancellationToken).ConfigureAwait(false);
 		}
 	}

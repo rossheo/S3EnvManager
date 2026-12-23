@@ -344,6 +344,11 @@ app.UseRequestLocalization(new RequestLocalizationOptions()
 	.AddSupportedCultures(supportedCultures)
 	.AddSupportedUICultures(supportedCultures));
 
+// 명시하지 않으면 WebApplication이 파이프라인 맨 앞에만 자동으로 넣어, 위의 상태 코드 재실행이
+// 거치지 않는다 - 그러면 인가 메타데이터가 있는 /not-found가 404 대신 500이 된다.
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.UseAntiforgery();
 
 app.MapStaticAssets();

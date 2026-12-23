@@ -26,10 +26,14 @@ public sealed class AppRegistrationService(
 			.ConfigureAwait(false)
 			?? throw new InvalidOperationException("주 저장소가 아직 프로비저닝되지 않았습니다.");
 
-		if (await db.Apps.AnyAsync(a => a.Name == name && a.DeletedAt == null, cancellationToken)
-			.ConfigureAwait(false))
+		// S3 오브젝트 경로가 App 이름이라, 삭제된 App의 정리(purge) 전에 이름을 다시 쓰면 그 정리가 새
+		// App의 시크릿을 지운다 - 정리가 끝난 이름만 다시 허용한다(DB 유니크 인덱스도 같은 조건).
+		var existing = await db.Apps.AsNoTracking()
+			.SingleOrDefaultAsync(a => a.Name == name && a.PurgedAt == null, cancellationToken)
+			.ConfigureAwait(false);
+		if (existing is not null)
 		{
-			throw new AppNameAlreadyExistsException(name);
+			throw new AppNameAlreadyExistsException(name, isPendingPurge: existing.DeletedAt is not null);
 		}
 
 		var app = new App

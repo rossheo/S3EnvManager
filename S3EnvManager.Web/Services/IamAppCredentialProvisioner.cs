@@ -74,7 +74,8 @@ public sealed class IamAppCredentialProvisioner(IAmazonIdentityManagementService
 			var accessKeys = await iam.ListAccessKeysAsync(
 				new ListAccessKeysRequest { UserName = userName }, cancellationToken)
 				.ConfigureAwait(false);
-			foreach (var accessKey in accessKeys.AccessKeyMetadata)
+			// AWS SDK v4는 빈 목록을 null로 돌려준다 - 키를 모두 폐기한 App이 여기에 해당한다.
+			foreach (var accessKey in accessKeys.AccessKeyMetadata ?? [])
 			{
 				await iam.DeleteAccessKeyAsync(
 					new DeleteAccessKeyRequest { UserName = userName, AccessKeyId = accessKey.AccessKeyId },

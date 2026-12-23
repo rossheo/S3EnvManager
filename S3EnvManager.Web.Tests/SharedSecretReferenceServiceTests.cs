@@ -297,6 +297,28 @@ public class SharedSecretReferenceServiceTests
 	}
 
 	[Fact]
+	public async Task Detach_InheritsSharedExpiration_AndReturnsIt()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var (fixture, _, env, sharedSecretId) = await SaveOwnAndSharedKeyAsync();
+		var sharedExpiresAt = new DateTimeOffset(2031, 1, 1, 0, 0, 0, TimeSpan.Zero);
+		await fixture.CreateSharedSecretService().UpdateAsync(
+			sharedSecretId, null, newValue: null, sharedExpiresAt, actorUserId: null);
+
+		var returned = await fixture.CreateReferenceService().DetachAsync(
+			env.Id, isOverwriteBundle: false, "SHARED", actorUserId: null);
+
+		Assert.Equal(sharedExpiresAt, returned);
+		var session = await fixture.CreateBundleService().LoadForEditAsync(env.Id);
+		Assert.Equal(sharedExpiresAt, session.Expirations["SHARED"]);
+		Assert.Equal(OwnExpiresAt, session.Expirations["OWN"]);
+	}
+
+	[Fact]
 	public async Task ConvertingOwnKeyToReference_RemovesItsOwnExpiration()
 	{
 		if (!await IsEnvironmentAvailableAsync())
@@ -425,7 +447,7 @@ public class SharedSecretReferenceServiceTests
 		public SharedSecretReferenceService CreateReferenceService() => new(
 			CreateDbContext(), CreateBundleService(),
 			new AppSecretKeyCipher(CreateDbContext(), Kms, new DataKeyCache(), TimeProvider.System),
-			new AuditLogger(CreateDbContext(), TimeProvider.System));
+			new AuditLogger(CreateDbContext(), TimeProvider.System), TimeProvider.System);
 
 		public static ApplicationDbContext CreateDbContext() =>
 			new(new DbContextOptionsBuilder<ApplicationDbContext>()

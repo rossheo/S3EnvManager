@@ -57,7 +57,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
 		builder.Entity<App>(entity =>
 		{
-			entity.HasIndex(a => a.Name).IsUnique();
+			// 삭제됐지만 S3 정리 전인 App도 이름을 계속 점유해야 한다 - 정리가 이름 기준으로 오브젝트를
+			// 지우므로, DeletedAt 기준으로 풀어 주면 같은 이름의 새 App 시크릿이 지워진다.
+			entity.HasIndex(a => a.Name).IsUnique().HasFilter("\"PurgedAt\" IS NULL");
 			entity.HasMany(a => a.Envs)
 				.WithOne(e => e.App)
 				.HasForeignKey(e => e.AppId)

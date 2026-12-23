@@ -524,15 +524,18 @@ public sealed class CmkRegistryService(
 	private async Task<string?> TryGetEntryArnAtVersionAsync(
 		string bucket, string key, string versionId, Int32 entryIndex, CancellationToken cancellationToken)
 	{
+		// 읽기 실패는 그대로 던져 제거를 중단시킨다 - "참조 없음"으로 넘기면 아직 이 CMK로 감싼 버전이
+		// 남아 있는데도 KMS 키 삭제가 예약된다.
+		var content = await store.GetVersionContentAsync(bucket, key, versionId, cancellationToken)
+			.ConfigureAwait(false);
 		try
 		{
-			var content = await store.GetVersionContentAsync(bucket, key, versionId, cancellationToken)
-				.ConfigureAwait(false);
 			var document = SopsDotEnvDocument.Parse(content);
 			return document.KmsEntries.Count <= entryIndex ? null : document.KmsEntries[entryIndex].Arn;
 		}
 		catch
 		{
+			// sops 문서가 아닌 버전은 어떤 CMK로도 열 수 없으므로 의존 대상이 아니다.
 			return null;
 		}
 	}

@@ -16,6 +16,9 @@ public sealed class FakeSecretObjectStore : ISecretObjectStore
 		public DateTimeOffset LastModified;
 	}
 
+	/// <summary>true면 특정 버전 읽기가 일시 오류처럼 실패한다.</summary>
+	public bool FailVersionReads { get; set; }
+
 	private readonly Dictionary<(string Bucket, string Key), List<VersionEntry>> objects = [];
 
 	private List<VersionEntry> VersionsFor(string bucket, string key)
@@ -111,6 +114,10 @@ public sealed class FakeSecretObjectStore : ISecretObjectStore
 	public Task<string> GetVersionContentAsync(
 		string bucket, string key, string versionId, CancellationToken cancellationToken = default)
 	{
+		if (FailVersionReads)
+		{
+			throw new IOException("S3 일시 오류 흉내");
+		}
 		var entry = VersionsFor(bucket, key).Single(v => v.VersionId == versionId);
 		return Task.FromResult(entry.Content);
 	}
