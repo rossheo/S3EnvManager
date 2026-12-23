@@ -25,7 +25,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      # 버전은 Directory.Build.targets의 GitInformation 타깃(major.YYMM.이번달커밋수)이
+      # 버전은 Directory.Build.targets의 GitInformation 타깃(major.YYMM.커밋한달의커밋수)이
       # 자동 산출하므로 -p:Version=을 넘기지 않는다.
       - name: Pack S3EnvManager.Sops
         run: dotnet pack S3EnvManager.Sops/S3EnvManager.Sops.csproj -c Release -o ./nupkgs

@@ -51,8 +51,25 @@
 					ConsoleToMSBuild="true">
 			<Output TaskParameter="ConsoleOutput" PropertyName="GitBranchRaw" />
 		</Exec>
-		<!-- Git branchCommitCount -->
-		<Exec Command="git rev-list --count --since=&quot;$([System.DateTime]::UtcNow.ToString('yyyy-MM'))-01T00:00:00Z&quot; HEAD"
+		<!-- HEAD 커밋의 연-월(UTC, committer date). 빌드 시점이 아니라 커밋을 기준으로 삼아야 같은 커밋을
+		     언제 다시 빌드해도 같은 버전이 나온다. git에 넘길 % 기호는 Windows의 Exec(cmd 배치)에서만
+		     두 번 겹쳐 써야 한다. -->
+		<PropertyGroup>
+			<GitPercent>%25</GitPercent>
+			<GitPercent Condition=" '$(OS)' == 'Windows_NT' ">%25%25</GitPercent>
+		</PropertyGroup>
+		<Exec Command="git log -1 --date=iso-strict-local --format=$(GitPercent)cd HEAD"
+					WorkingDirectory="$(MSBuildThisFileDirectory)"
+					EnvironmentVariables="TZ=UTC"
+					StandardOutputImportance="Low"
+					ConsoleToMSBuild="true">
+			<Output TaskParameter="ConsoleOutput" PropertyName="GitCommitDateRaw" />
+		</Exec>
+		<PropertyGroup>
+			<GitCommitMonth>$([System.Text.RegularExpressions.Regex]::Match('$(GitCommitDateRaw)', '\d{4}-\d{2}').Value)</GitCommitMonth>
+		</PropertyGroup>
+		<!-- 커밋한 달의 1일(UTC) 이후 HEAD까지의 커밋 수 -->
+		<Exec Command="git rev-list --count --since=&quot;$(GitCommitMonth)-01T00:00:00Z&quot; HEAD"
 					WorkingDirectory="$(MSBuildThisFileDirectory)"
 					StandardOutputImportance="Low"
 					ConsoleToMSBuild="true">
@@ -75,10 +92,8 @@
 			<GitBranchCommitCount>$([System.Text.RegularExpressions.Regex]::Match($([System.String]::Copy($(GitBranchCommitCountRaw)).Trim()), '(\d{1,4})$').Groups[1].Value)</GitBranchCommitCount>
 			<GitCommitHash>$([System.String]::Copy($(GitCommitHashRaw)).Trim())</GitCommitHash>
 
-			<!-- 기본값 설정 -->
-			<CurrentYear>$([System.DateTime]::UtcNow.Year.ToString())</CurrentYear>
-			<CurrentMonth>$([System.DateTime]::UtcNow.Month.ToString('00'))</CurrentMonth>
-			<DateTimeVersion>$([System.Convert]::ToInt32($(CurrentYear.Substring(1))$(CurrentMonth)))</DateTimeVersion>
+			<!-- 커밋 연월(예: 2026-11 → 2611) -->
+			<DateTimeVersion>$([System.Convert]::ToInt32($(GitCommitMonth.Substring(1).Replace('-', ''))))</DateTimeVersion>
 			<FullVersion>$(MajorVersion).$(DateTimeVersion).$(GitBranchCommitCount)</FullVersion>
 
 			<!-- 버전 정보 -->

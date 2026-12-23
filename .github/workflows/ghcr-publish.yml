@@ -41,17 +41,17 @@ jobs:
 
       # main 브랜치 push도 트리거 대상이라 github.ref_name이 태그명이 아닐 수 있다(브랜치
       # push면 "main"). Directory.Build.targets의 GitInformation 타깃과 동일한 공식
-      # (major.YYMM.이번달커밋수)으로 버전을 직접 계산해 로컬 빌드의 AssemblyVersion과
+      # (major.YYMM.커밋한달의커밋수, 연월은 HEAD 커밋 시각(UTC) 기준)으로 버전을 직접 계산해 로컬 빌드의 AssemblyVersion과
       # CI가 퍼블리시하는 이미지 태그가 항상 일치하게 한다 - 태그 push로 트리거된 경우에도
-      # github.ref_name 대신 이 값을 그대로 쓴다(둘 다 같은 날 같은 커밋 수 기준이면 동일).
+      # github.ref_name 대신 이 값을 그대로 쓴다(같은 커밋이면 언제 실행해도 동일).
       - name: Compute version
         id: version
         run: |
           MAJOR=$(jq -r '.major' version.json)
-          YEAR=$(date -u +%Y)
-          MONTH=$(date -u +%m)
-          DATE_VERSION=$((10#${YEAR:1}${MONTH}))
-          MONTH_START="$(date -u +%Y-%m-01)T00:00:00Z"
+          COMMIT_MONTH=$(TZ=UTC git log -1 --date=format-local:%Y-%m --format=%cd HEAD)
+          YYMM=${COMMIT_MONTH:1}
+          DATE_VERSION=$((10#${YYMM/-/}))
+          MONTH_START="${COMMIT_MONTH}-01T00:00:00Z"
           COUNT=$(git rev-list --count --since="$MONTH_START" HEAD)
           echo "value=$MAJOR.$DATE_VERSION.$COUNT" >> "$GITHUB_OUTPUT"
 
