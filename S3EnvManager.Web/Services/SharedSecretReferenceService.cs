@@ -135,10 +135,12 @@ public sealed class SharedSecretReferenceService(
 	{
 		var reference = await db.SharedSecretReferences
 			.Include(r => r.SharedSecret)
-			.SingleAsync(
+			.SingleOrDefaultAsync(
 				r => r.EnvId == envId && r.IsOverwriteBundle == isOverwriteBundle && r.KeyName == keyName,
 				cancellationToken)
-			.ConfigureAwait(false);
+			.ConfigureAwait(false)
+			?? throw new InvalidOperationException(
+				$"키 '{keyName}'의 저장된 참조가 없습니다. 먼저 저장하거나, 필요 없으면 행을 삭제하세요.");
 		var appId = await db.Envs.AsNoTracking()
 			.Where(e => e.Id == envId)
 			.Select(e => e.AppId)

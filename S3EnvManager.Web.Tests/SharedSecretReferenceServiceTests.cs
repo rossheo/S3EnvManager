@@ -298,6 +298,23 @@ public class SharedSecretReferenceServiceTests
 	}
 
 	[Fact]
+	public async Task Detach_ExplainsWhatToDo_WhenReferenceWasNeverSaved()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var (fixture, _, env, _) = await SaveOwnAndSharedKeyAsync();
+
+		var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+			() => fixture.CreateReferenceService().DetachAsync(
+				env.Id, isOverwriteBundle: false, "NOT_SAVED", actorUserId: null));
+
+		Assert.Contains("먼저 저장", exception.Message);
+	}
+
+	[Fact]
 	public async Task Detach_InheritsSharedExpiration_AndReturnsIt()
 	{
 		if (!await IsEnvironmentAvailableAsync())
