@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using S3EnvManager.Database;
@@ -121,6 +122,36 @@ public class DbBackupAccountTests
 			{ Username = info2.Username, Password = password2 };
 		await using var newConnection = new NpgsqlConnection(newBuilder.ConnectionString);
 		await newConnection.OpenAsync();
+	}
+
+	// SQL 텍스트는 EF Information 로그에 그대로 남는다.
+	[Fact]
+	public async Task RotateNowAsync_DoesNotWritePlaintextPasswordToSqlLog()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		await using (var setupDb = CreateDbContext())
+		{
+			await EnsureActiveAdminCmkAsync(setupDb);
+		}
+
+		var log = new System.Text.StringBuilder();
+		await using var db = new ApplicationDbContext(
+			new DbContextOptionsBuilder<ApplicationDbContext>()
+				.UseNpgsql(PostgresConnectionString)
+				.LogTo(line => log.AppendLine(line), LogLevel.Information).Options);
+		var service = new DbBackupAccountService(
+			db, CreateSecretKeyCipher(new FakeKmsKeyOperations()),
+			new AuditLogger(CreateDbContext(), TimeProvider.System),
+			NullLogger<DbBackupAccountService>.Instance, TimeProvider.System);
+		await service.RotateNowAsync();
+		var password = await service.RevealCurrentPasswordAsync();
+
+		Assert.Contains("WITH PASSWORD 'SCRAM-SHA-256$", log.ToString(), StringComparison.Ordinal);
+		Assert.DoesNotContain(password, log.ToString(), StringComparison.Ordinal);
 	}
 
 	[Fact]

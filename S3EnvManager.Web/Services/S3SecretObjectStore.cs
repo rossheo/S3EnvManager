@@ -27,7 +27,7 @@ public sealed class S3SecretObjectStore(IAmazonS3ClientProvider s3ClientProvider
 	}
 
 	public async Task<PutSecretObjectResult> PutAsync(
-		string bucket, string key, string content, string? actorEmail = null,
+		string bucket, string key, string content, string? expectedETag, string? actorEmail = null,
 		CancellationToken cancellationToken = default)
 	{
 		var request = new PutObjectRequest
@@ -36,15 +36,34 @@ public sealed class S3SecretObjectStore(IAmazonS3ClientProvider s3ClientProvider
 			Key = key,
 			ContentBody = content,
 		};
+		if (expectedETag is null)
+		{
+			request.IfNoneMatch = "*";
+		}
+		else
+		{
+			request.IfMatch = $"\"{expectedETag}\"";
+		}
 		if (actorEmail is not null)
 		{
 			request.Metadata["actor-email"] = actorEmail;
 		}
 
-		var response = await s3Client.PutObjectAsync(request, cancellationToken).ConfigureAwait(false);
-
-		return new PutSecretObjectResult(Unquote(response.ETag), response.VersionId);
+		try
+		{
+			var response = await s3Client.PutObjectAsync(request, cancellationToken).ConfigureAwait(false);
+			return new PutSecretObjectResult(Unquote(response.ETag), response.VersionId);
+		}
+		catch (AmazonS3Exception ex) when (IsPreconditionFailure(ex))
+		{
+			throw new SecretObjectChangedException(ex);
+		}
 	}
+
+	// 412는 조건 불일치, 409는 조건부 쓰기끼리의 경합, If-Match의 NoSuchKey는 그사이 삭제된 경우다.
+	private static bool IsPreconditionFailure(AmazonS3Exception ex) =>
+		ex.StatusCode == System.Net.HttpStatusCode.PreconditionFailed
+		|| ex.ErrorCode is "ConditionalRequestConflict" or "NoSuchKey";
 
 	public Task RestoreVersionAsync(
 		string bucket, string key, string versionId, CancellationToken cancellationToken = default) =>

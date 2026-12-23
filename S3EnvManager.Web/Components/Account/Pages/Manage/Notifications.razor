@@ -1,8 +1,11 @@
 @page "/Account/Manage/Notifications"
 @rendermode InteractiveServer
+@attribute [Authorize(Roles = $"{IdentityRoleNames.Administrator},{IdentityRoleNames.Member}")]
 
 @using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
+@using S3EnvManager.Database
 @using S3EnvManager.Web.Services
 
 @inject IUserNotificationSettingsService UserNotificationSettingsService

@@ -76,6 +76,9 @@ public sealed class UserRoleService(
 			await auditLogger.LogAsync(
 				AuditEventTypes.UserRoleChanged, actorUserId, appId: null, details, cancellationToken)
 				.ConfigureAwait(false);
+
+			// 세션을 끊지 못해도 이미 저장된 변경의 감사 로그는 남아야 하므로 마지막에 한다.
+			await InvalidateSessionsAsync(user).ConfigureAwait(false);
 		}
 	}
 
@@ -102,6 +105,24 @@ public sealed class UserRoleService(
 		await auditLogger.LogAsync(
 			AuditEventTypes.UserLockoutChanged, actorUserId, appId: null, lockoutDetails, cancellationToken)
 			.ConfigureAwait(false);
+
+		if (lockedOut)
+		{
+			await InvalidateSessionsAsync(user).ConfigureAwait(false);
+		}
+	}
+
+	// 잠금은 새 로그인만 막고 역할은 로그인 시점의 클레임에 박혀 있다 - security stamp를 바꿔야 이미
+	// 발급된 쿠키와 열려 있는 회로가 다음 재검증 때 끊긴다(주기는 SessionRevalidation).
+	private async Task InvalidateSessionsAsync(ApplicationUser user)
+	{
+		var result = await userManager.UpdateSecurityStampAsync(user).ConfigureAwait(false);
+		if (!result.Succeeded)
+		{
+			throw new InvalidOperationException(
+				"변경은 저장됐지만 기존 로그인 세션을 끊지 못했습니다: " +
+				string.Join(", ", result.Errors.Select(e => e.Description)));
+		}
 	}
 
 	// 유일한 Administrator가 스스로를 강등/잠금하면 CMK 등록·부트스트랩 화면에 아무도 못 들어가고

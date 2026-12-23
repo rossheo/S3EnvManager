@@ -8,13 +8,19 @@ public sealed record PutSecretObjectResult(string ETag, string? VersionId);
 public sealed record SecretObjectVersion(
 	string VersionId, bool IsLatest, DateTimeOffset LastModified, string ETag, string? ActorEmail = null);
 
+/// <summary>조건부 쓰기의 전제(쓰는 쪽이 마지막으로 본 ETag)가 깨졌다 - 그사이 다른 쓰기가 있었다.</summary>
+public sealed class SecretObjectChangedException(Exception? innerException = null)
+	: Exception("저장하는 사이 S3의 오브젝트가 변경되었습니다. 다시 시도해 주세요.", innerException);
+
 public interface ISecretObjectStore
 {
 	Task<StoredSecretObject?> GetCurrentAsync(
 		string bucket, string key, CancellationToken cancellationToken = default);
 
+	// expectedETag는 덮어쓸 현재 오브젝트의 ETag이고, null이면 오브젝트가 아직 없어야 한다. 어긋나면
+	// 아무것도 쓰지 않고 SecretObjectChangedException을 던진다.
 	Task<PutSecretObjectResult> PutAsync(
-		string bucket, string key, string content, string? actorEmail = null,
+		string bucket, string key, string content, string? expectedETag, string? actorEmail = null,
 		CancellationToken cancellationToken = default);
 
 	// 저장 검증 실패 시 직전 버전을 현재 버전 위에 그대로 복원한다(재암호화 없이 CopyObject) - 지금

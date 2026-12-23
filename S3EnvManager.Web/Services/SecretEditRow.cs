@@ -1,0 +1,63 @@
+using S3EnvManager.Sops;
+
+namespace S3EnvManager.Web.Services;
+
+/// <summary>시크릿 편집 화면의 한 행 - 키=값이거나 주석이다.</summary>
+public sealed class SecretEditRow
+{
+	public bool IsComment { get; set; }
+	public string Key { get; set; } = string.Empty;
+	public string Value { get; set; } = string.Empty;
+	public DateTime? ExpiresAt { get; set; }
+	public Guid? SharedSecretReferenceId { get; set; }
+
+	/// <summary>고급 편집 텍스트를 현재 행에 반영한 새 행 목록을 만든다. 텍스트는 만료일과 공유 시크릿
+	/// 참조를 담지 못하므로 같은 이름의 기존 행에서 이어받는다.</summary>
+	public static List<SecretEditRow> ApplyText(
+		IReadOnlyList<SecretEditRow> currentRows, IEnumerable<SopsDotEnvLine> lines)
+	{
+		// 참조 키(공유 시크릿)는 고급 편집 대상이 아니므로 그대로 보존한다. 텍스트에 참조 키와
+		// 같은 이름이 들어와도 참조가 우선이다(값은 무시하고 그 자리에 참조 행을 둔다). 텍스트에서
+		// 지워진 참조 키는 맨 앞에 남긴다.
+		// 표에서 키를 같은 이름으로 바꿔 둔 상태일 수 있어 ToDictionary 대신 TryAdd로 모은다(첫 참조
+		// 행이 텍스트 위치를 차지하고, 나머지는 텍스트에 없는 참조 행처럼 맨 앞에 남는다).
+		var referenceRowsByKey = new Dictionary<string, SecretEditRow>();
+		var expirationsByKey = new Dictionary<string, DateTime?>();
+		var leadingRows = new List<SecretEditRow>();
+		foreach (var row in currentRows.Where(r => !r.IsComment))
+		{
+			if (!row.SharedSecretReferenceId.HasValue)
+			{
+				expirationsByKey.TryAdd(row.Key, row.ExpiresAt);
+			}
+			else if (!referenceRowsByKey.TryAdd(row.Key, row))
+			{
+				leadingRows.Add(row);
+			}
+		}
+
+		var textRows = new List<SecretEditRow>();
+		foreach (var line in lines)
+		{
+			if (line.IsComment)
+			{
+				textRows.Add(new SecretEditRow { IsComment = true, Value = line.Value });
+			}
+			else if (referenceRowsByKey.Remove(line.Key!, out var referenceRow))
+			{
+				textRows.Add(referenceRow);
+			}
+			else
+			{
+				textRows.Add(new SecretEditRow
+				{
+					Key = line.Key!,
+					Value = line.Value,
+					ExpiresAt = expirationsByKey.GetValueOrDefault(line.Key!),
+				});
+			}
+		}
+
+		return [.. leadingRows, .. referenceRowsByKey.Values, .. textRows];
+	}
+}

@@ -276,6 +276,114 @@ public class SharedSecretReferenceServiceTests
 		await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
 	}
 
+	// cascade는 값만 바꾸는 저장이라 만료일을 모른다 - 모른다는 것이 "전부 삭제"로 처리되면 안 된다.
+	[Fact]
+	public async Task Cascade_KeepsOwnKeyExpiration()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var (fixture, _, env, sharedSecretId) = await SaveOwnAndSharedKeyAsync();
+
+		var updated = await fixture.CreateSharedSecretService().UpdateAsync(
+			sharedSecretId, null, "v2", expiresAt: null, actorUserId: null);
+		Assert.Empty(updated.Failures);
+
+		var session = await fixture.CreateBundleService().LoadForEditAsync(env.Id);
+		Assert.Equal("v2", session.Values["SHARED"]);
+		Assert.Equal(OwnExpiresAt, session.Expirations["OWN"]);
+	}
+
+	[Fact]
+	public async Task ConvertingOwnKeyToReference_RemovesItsOwnExpiration()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var (fixture, _, env, sharedSecretId) = await SaveOwnAndSharedKeyAsync();
+		var session = await fixture.CreateBundleService().LoadForEditAsync(env.Id);
+
+		Assert.IsType<SaveSuccess>(await fixture.CreateReferenceService().SaveWithReferencesAsync(
+			env.Id, session.Values, session.BaseETag, new Dictionary<string, string>(),
+			new Dictionary<string, Guid> { ["SHARED"] = sharedSecretId, ["OWN"] = sharedSecretId },
+			null, null, SecretBundleKind.Base, new Dictionary<string, DateTimeOffset?>()));
+
+		Assert.Empty((await fixture.CreateBundleService().LoadForEditAsync(env.Id)).Expirations);
+	}
+
+	// 정리까지 끝난 App은 다시 정리되지 않으므로, 오브젝트를 되살리면 S3에 영원히 남는다.
+	[Fact]
+	public async Task PurgedApp_IsSkippedByCascade_AndRejectsSave()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var (fixture, app, env, sharedSecretId) = await SaveOwnAndSharedKeyAsync();
+		await using (var db = Fixture.CreateDbContext())
+		{
+			(await db.Apps.SingleAsync(a => a.Id == app.Id)).DeletedAt = DateTimeOffset.UtcNow.AddDays(-61);
+			await db.SaveChangesAsync();
+			await AppPurgeService.PurgeEligibleAppsAsync(
+				db, fixture.Store, new PrimaryStorageSettingsStore(db, TimeProvider.System),
+				new AuditLogger(db, TimeProvider.System), TimeProvider.System);
+		}
+		var key = $"{app.Name}/dev.env";
+		Assert.Null(await fixture.Store.GetCurrentAsync(TestBucket, key));
+
+		var updated = await fixture.CreateSharedSecretService().UpdateAsync(
+			sharedSecretId, null, "v2", expiresAt: null, actorUserId: null);
+		Assert.Empty(updated.Failures);
+		Assert.IsType<SaveFailed>(await fixture.CreateBundleService().SaveAsync(
+			env.Id, new Dictionary<string, string>(), null, new Dictionary<string, string> { ["A"] = "1" }));
+
+		Assert.Null(await fixture.Store.GetCurrentAsync(TestBucket, key));
+	}
+
+	// 외부에서 번들이 지워진 상태에서 cascade가 공유 키만 든 번들을 새로 만들면 유실이 가려진다.
+	[Fact]
+	public async Task Cascade_ReportsFailure_WhenBundleObjectIsMissing()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var (fixture, app, _, sharedSecretId) = await SaveOwnAndSharedKeyAsync();
+		var key = $"{app.Name}/dev.env";
+		await fixture.Store.DeleteAsync(TestBucket, key);
+
+		var updated = await fixture.CreateSharedSecretService().UpdateAsync(
+			sharedSecretId, null, "v2", expiresAt: null, actorUserId: null);
+
+		Assert.Single(updated.Failures);
+		Assert.Null(await fixture.Store.GetCurrentAsync(TestBucket, key));
+	}
+
+	private static readonly DateTimeOffset OwnExpiresAt = new(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+	private static async Task<(Fixture Fixture, App App, Env Env, Guid SharedSecretId)>
+		SaveOwnAndSharedKeyAsync()
+	{
+		var fixture = await Fixture.CreateAsync();
+		var (app, env) = await fixture.RegisterAppAsync("mixed-" + Guid.NewGuid().ToString("N")[..8]);
+		var sharedSecretService = fixture.CreateSharedSecretService();
+		var sharedSecretId = await sharedSecretService.CreateAsync(
+			"mixed-" + Guid.NewGuid().ToString("N")[..8], null, "v1", expiresAt: null, actorUserId: null);
+		await sharedSecretService.GrantAsync(sharedSecretId, app.Id, actorUserId: null);
+		Assert.IsType<SaveSuccess>(await fixture.CreateReferenceService().SaveWithReferencesAsync(
+			env.Id, new Dictionary<string, string>(), null,
+			new Dictionary<string, string> { ["OWN"] = "x" },
+			new Dictionary<string, Guid> { ["SHARED"] = sharedSecretId }, null, null, SecretBundleKind.Base,
+			new Dictionary<string, DateTimeOffset?> { ["OWN"] = OwnExpiresAt }));
+		return (fixture, app, env, sharedSecretId);
+	}
+
 	private static Task<bool> IsEnvironmentAvailableAsync() => TestEnvironment.IsPostgresAvailableAsync();
 
 	private sealed class Fixture

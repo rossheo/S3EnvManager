@@ -79,6 +79,10 @@ public sealed class SecretBundleService(
 			return new SaveFailed(commentError);
 		}
 
+		// S3 PUT 뒤 커밋이 일시 오류로 실패하면 아래 delegate가 통째로 다시 돈다 - 그때 직전 시도에서
+		// 스스로 쓴 내용을 남의 변경(충돌)으로 오인하지 않도록 재시도 단위 밖에 기억해 둔다.
+		string? ownPutETag = null;
+
 		// NpgsqlRetryingExecutionStrategy는 수동 트랜잭션을 재시도 단위 밖에서 여는 것을 허용하지
 		// 않으므로 시작~커밋 전체를 delegate 안에 넣는다.
 		var strategy = db.Database.CreateExecutionStrategy();
@@ -88,20 +92,26 @@ public sealed class SecretBundleService(
 			await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken)
 				.ConfigureAwait(false);
 
-			// base ETag와 DB의 last_known_etag 비교를 행 잠금으로 감싸 비교-후-쓰기를 직렬화한다.
+			// base ETag와 현재 S3 ETag의 비교-후-쓰기를 행 잠금으로 직렬화한다.
 			var lockedEnv = await db.Envs
 				.FromSqlInterpolated($"SELECT * FROM \"Envs\" WHERE \"Id\" = {envId} FOR UPDATE")
 				.SingleAsync(cancellationToken).ConfigureAwait(false);
 			var app = await db.Apps.AsNoTracking()
 				.SingleAsync(a => a.Id == lockedEnv.AppId, cancellationToken).ConfigureAwait(false);
+			// 정리(purge)까지 끝난 App에 저장하면 다시는 정리되지 않는 오브젝트가 S3에 되살아난다.
+			if (app.DeletedAt is not null)
+			{
+				return new SaveFailed("삭제된 App에는 저장할 수 없습니다.");
+			}
 			var (bucket, key) = await ObjectLocationAsync(app, lockedEnv, kind, cancellationToken)
 				.ConfigureAwait(false);
 
-			// base/overwrite는 서로 다른 S3 오브젝트라 ETag를 독립적으로 추적한다.
-			var trackedETag = kind == SecretBundleKind.Base
-				? lockedEnv.LastKnownETag
-				: lockedEnv.OverwriteLastKnownETag;
-			if (trackedETag != baseETag)
+			// 충돌은 DB에 기록된 ETag가 아니라 S3의 실제 ETag로 판정한다 - PUT 성공 후 커밋 실패나 외부
+			// 편집으로 둘이 어긋나면, DB 기준 판정은 그 번들을 영영 저장할 수 없게 만든다. 오브젝트가
+			// 외부에서 삭제된 경우는 덮어쓸 상대가 없으므로 편집 중이던 전체 내용으로 다시 만든다.
+			// 검증 실패 시 되돌릴 직전 버전이기도 하다.
+			var previous = await store.GetCurrentAsync(bucket, key, cancellationToken).ConfigureAwait(false);
+			if (previous is not null && previous.ETag != baseETag && previous.ETag != ownPutETag)
 			{
 				return await BuildConflictAsync(
 					bucket, key, baseSnapshot, editedValues, baseComments, editedComments, cancellationToken)
@@ -111,9 +121,6 @@ public sealed class SecretBundleService(
 			var adminArn = await GetActiveCmkArnAsync(CmkRole.Admin, cancellationToken)
 				.ConfigureAwait(false);
 			var appArn = await GetActiveCmkArnAsync(CmkRole.App, cancellationToken).ConfigureAwait(false);
-
-			// 검증 실패 시 되돌릴 직전 버전을 쓰기 전에 미리 잡아둔다.
-			var previous = await store.GetCurrentAsync(bucket, key, cancellationToken).ConfigureAwait(false);
 
 			// 감싼 데이터 키 재사용은 기본으로 꺼져 있다 - 데이터 키 하나가 여러 번들을 함께
 			// 보호하게 되는 보안 트레이드오프가 있어 운영자가 명시적으로 켜야 한다.
@@ -138,9 +145,21 @@ public sealed class SecretBundleService(
 			{
 				reusableDataKeyCache!.Set(app.Name, adminArn, appArn, encryptResult.WrappedDataKey);
 			}
-			var putResult = await store.PutAsync(
-				bucket, key, encryptResult.Content, actorEmail, cancellationToken)
-				.ConfigureAwait(false);
+			PutSecretObjectResult putResult;
+			try
+			{
+				putResult = await store.PutAsync(
+					bucket, key, encryptResult.Content, previous?.ETag, actorEmail, cancellationToken)
+					.ConfigureAwait(false);
+			}
+			catch (SecretObjectChangedException)
+			{
+				// 행 잠금은 S3를 직접 고치는 외부 쓰기까지 막지 못한다 - 읽은 뒤 바뀌었으면 충돌이다.
+				return await BuildConflictAsync(
+					bucket, key, baseSnapshot, editedValues, baseComments, editedComments, cancellationToken)
+					.ConfigureAwait(false);
+			}
+			ownPutETag = putResult.ETag;
 
 			// 복호화 실패 등 검증 자체 예외도 값 불일치와 동일하게 취급해 롤백한다. 데이터 키는
 			// 바로 위 EncryptAsync가 이미 만든 것과 같으므로 KMS를 다시 부르지 않고 로컬에서
@@ -194,7 +213,8 @@ public sealed class SecretBundleService(
 			}
 
 			var changedExpirationKeys = await ApplyExpirationChangesAsync(
-				envId, kind, editedValues, editedExpirations, cancellationToken).ConfigureAwait(false);
+				envId, kind, editedValues, editedExpirations, editedReferences, cancellationToken)
+				.ConfigureAwait(false);
 			var changedReferenceKeys = await ApplyReferenceChangesAsync(
 				envId, kind, editedValues, editedReferences, cancellationToken).ConfigureAwait(false);
 
@@ -260,13 +280,17 @@ public sealed class SecretBundleService(
 			.ConfigureAwait(false);
 	}
 
-	// editedValues에 남아있는 키의 만료일을 upsert하고, 값이 지워졌거나 만료일이 비워진 키의
-	// 행은 삭제한다. 반환값은 감사 로그용으로 실제 변경(추가/변경/삭제)이 일어난 키 이름 목록이다.
+	// editedExpirations에 담긴 키의 만료일만 upsert/삭제한다 - 만료일을 모르는 호출자(cascade
+	// 재materialize)나, 충돌 병합으로 화면에 없던 키가 끼어든 저장이 남의 만료일을 지우지 않도록
+	// 언급되지 않은 키는 그대로 둔다. 예외는 둘이다: 이번에 참조로 저장하는 키는 SharedSecret이
+	// 만료일을 관리하므로 자체 만료일을 지우고, editedValues에서 사라진 키의 행도 지운다.
+	// 반환값은 감사 로그용으로 실제 변경(추가/변경/삭제)이 일어난 키 이름 목록이다.
 	private async Task<IReadOnlyList<string>> ApplyExpirationChangesAsync(
 		Guid envId,
 		SecretBundleKind kind,
 		IReadOnlyDictionary<string, string> editedValues,
 		IReadOnlyDictionary<string, DateTimeOffset?>? editedExpirations,
+		IReadOnlyDictionary<string, Guid>? editedReferences,
 		CancellationToken cancellationToken)
 	{
 		var isOverwriteBundle = kind == SecretBundleKind.Overwrite;
@@ -280,7 +304,11 @@ public sealed class SecretBundleService(
 		foreach (var valueKey in editedValues.Keys)
 		{
 			var hasExisting = existingByKey.TryGetValue(valueKey, out var existing);
-			var newExpiresAt = expirations.TryGetValue(valueKey, out var v) ? v : null;
+			var isMentioned = expirations.TryGetValue(valueKey, out var newExpiresAt);
+			if (!isMentioned && editedReferences?.ContainsKey(valueKey) != true)
+			{
+				continue;
+			}
 
 			if (newExpiresAt is null)
 			{

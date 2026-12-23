@@ -62,8 +62,8 @@ public sealed class DbBackupAccountService(
 			.ToListAsync(cancellationToken).ConfigureAwait(false)).Count > 0;
 
 		// Postgres DDL은 식별자를 바인드 파라미터로 받을 수 없다. RoleName은 코드 상수,
-		// password는 base64url 알파벳만 쓰도록 생성해 사용자 입력 삽입 위험이 없으므로
-		// EF1002 경고를 의도적으로 끈다.
+		// verifier는 base64와 구분자만으로 이루어져 사용자 입력 삽입 위험이 없으므로 EF1002 경고를
+		// 의도적으로 끈다.
 #pragma warning disable EF1002
 		if (!roleExists)
 		{
@@ -79,8 +79,11 @@ public sealed class DbBackupAccountService(
 		}
 
 		var password = GenerateSafePassword();
+		// SQL 텍스트는 EF 로그/트레이싱/Postgres 서버 로그에 그대로 남으므로 평문 대신 SCRAM verifier를
+		// 보낸다(psql의 \password와 같은 방식 - 서버는 이 형식을 다시 해시하지 않고 그대로 저장한다).
+		var verifier = BuildScramSha256Verifier(password);
 		await db.Database.ExecuteSqlRawAsync(
-			$"ALTER ROLE \"{RoleName}\" WITH PASSWORD '{password}'",
+			$"ALTER ROLE \"{RoleName}\" WITH PASSWORD '{verifier}'",
 			cancellationToken).ConfigureAwait(false);
 #pragma warning restore EF1002
 
@@ -183,6 +186,20 @@ public sealed class DbBackupAccountService(
 			cancellationToken).ConfigureAwait(false);
 
 		return password;
+	}
+
+	// RFC 5803 형식: SCRAM-SHA-256$<반복 횟수>:<salt>$<StoredKey>:<ServerKey>. 비밀번호가 ASCII라
+	// SASLprep 정규화는 필요 없다.
+	private static string BuildScramSha256Verifier(string password)
+	{
+		const Int32 Iterations = 4096; // Postgres의 scram_iterations 기본값.
+		var salt = RandomNumberGenerator.GetBytes(16);
+		var saltedPassword = Rfc2898DeriveBytes.Pbkdf2(
+			password, salt, Iterations, HashAlgorithmName.SHA256, SHA256.HashSizeInBytes);
+		var storedKey = SHA256.HashData(HMACSHA256.HashData(saltedPassword, "Client Key"u8));
+		var serverKey = HMACSHA256.HashData(saltedPassword, "Server Key"u8);
+		return $"SCRAM-SHA-256${Iterations}:{Convert.ToBase64String(salt)}" +
+			$"${Convert.ToBase64String(storedKey)}:{Convert.ToBase64String(serverKey)}";
 	}
 
 	private static string GenerateSafePassword()

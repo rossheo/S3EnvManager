@@ -132,12 +132,12 @@ public sealed class SharedSecretService(
 
 	// 참조하는 모든 (Env, kind)에 새 값을 재materialize한다. App 단위로 실패를 격리해 계속
 	// 진행하고, ETag 충돌은 1회 재시도한다. 멱등이라 값 변경 없이도(ResyncAsync) 안전하게
-	// 다시 실행할 수 있다.
+	// 다시 실행할 수 있다. 삭제된 App은 더 이상 저장 대상이 아니므로 건너뛴다.
 	private async Task<List<SharedSecretCascadeFailure>> CascadeMaterializeAsync(
 		Guid sharedSecretId, string newValue, string? actorUserId, CancellationToken cancellationToken)
 	{
 		var references = await db.SharedSecretReferences.AsNoTracking()
-			.Where(r => r.SharedSecretId == sharedSecretId)
+			.Where(r => r.SharedSecretId == sharedSecretId && r.Env!.App!.DeletedAt == null)
 			.ToListAsync(cancellationToken).ConfigureAwait(false);
 
 		var failures = new List<SharedSecretCascadeFailure>();
@@ -197,6 +197,13 @@ public sealed class SharedSecretService(
 	{
 		var session = await bundleService.LoadForEditAsync(envId, kind, cancellationToken)
 			.ConfigureAwait(false);
+		// 참조가 있는데 번들이 없으면 외부에서 삭제된 상태다 - 공유 키만 든 번들을 새로 만들면 유실이
+		// 가려지고 자체 키의 만료일까지 정리되므로 실패로 알린다.
+		if (session.BaseETag is null)
+		{
+			return new SaveFailed("S3에 번들 오브젝트가 없습니다. 버킷 상태를 확인하세요.");
+		}
+
 		var editedValues = new Dictionary<string, string>(session.Values);
 		var editedReferences = new Dictionary<string, Guid>();
 		foreach (var keyName in keyNames)

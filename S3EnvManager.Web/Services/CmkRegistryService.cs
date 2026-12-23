@@ -480,7 +480,7 @@ public sealed class CmkRegistryService(
 			// 쓰므로, 바꾸면 이후 모든 복호화가 MAC 검증에 실패한다.
 			var newContent = document.Serialize();
 			var putResult = await store.PutAsync(
-				bucket, key, newContent, cancellationToken: cancellationToken)
+				bucket, key, newContent, stored.ETag, cancellationToken: cancellationToken)
 				.ConfigureAwait(false);
 
 			if (kind == SecretBundleKind.Base)

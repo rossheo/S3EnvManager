@@ -237,6 +237,54 @@ public class UserRoleServiceInfraTests
 		await userManager.DeleteAsync(user);
 	}
 
+	// 쿠키/회로 재검증은 security stamp만 비교하므로, 바뀌지 않으면 이미 로그인된 세션이 살아남는다.
+	[Fact]
+	public async Task LockingAndRoleChange_RotateSecurityStamp_ButNoOpsDoNot()
+	{
+		if (!await IsPostgresAvailableAsync())
+		{
+			return;
+		}
+
+		await using var provider = BuildServiceProvider();
+		await IdentityRoleSeeder.EnsureRolesSeededAsync(
+			provider.GetRequiredService<RoleManager<IdentityRole>>());
+		var userManager = provider.GetRequiredService<UserManager<ApplicationUser>>();
+		var user = await CreateUserAsync(
+			userManager, "stamp-" + Guid.NewGuid().ToString("N")[..8] + "@test.local");
+		var roleService = new UserRoleService(
+			provider.GetRequiredService<ApplicationDbContext>(), userManager,
+			new AuditLogger(CreateDbContext(), TimeProvider.System), TimeProvider.System);
+
+		async Task<string?> ReadStampAsync()
+		{
+			await using var db = CreateDbContext();
+			return (await db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id)).SecurityStamp;
+		}
+
+		try
+		{
+			var initial = await ReadStampAsync();
+			await roleService.SetRoleAsync(user.Id, IdentityRoleNames.Member);
+			var afterRoleChange = await ReadStampAsync();
+			Assert.NotEqual(initial, afterRoleChange);
+
+			await roleService.SetRoleAsync(user.Id, IdentityRoleNames.Member);
+			Assert.Equal(afterRoleChange, await ReadStampAsync());
+
+			await roleService.SetLockedOutAsync(user.Id, lockedOut: true);
+			var afterLock = await ReadStampAsync();
+			Assert.NotEqual(afterRoleChange, afterLock);
+
+			await roleService.SetLockedOutAsync(user.Id, lockedOut: false);
+			Assert.Equal(afterLock, await ReadStampAsync());
+		}
+		finally
+		{
+			await userManager.DeleteAsync(user);
+		}
+	}
+
 	// 권한 상승은 이 서버에서 가장 민감한 이벤트인데 감사 로그에 남지 않던 것을 막는다.
 	[Fact]
 	public async Task SetRoleAsync_And_SetLockedOutAsync_WriteAuditLogs()

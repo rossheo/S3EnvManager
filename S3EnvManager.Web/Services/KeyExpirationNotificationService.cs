@@ -20,8 +20,17 @@ public static class KeyExpirationNotificationService
 		var protector = dataProtectionProvider.CreateProtector(
 			IUserNotificationSettingsService.ProtectorPurpose);
 
+		// 알림에는 전체 App/키 이름이 담기므로 App 화면을 볼 수 있는 역할에게만 보낸다. 강등되거나 관리자가
+		// 잠근 계정도 예전에 등록한 웹훅이 남아 있을 수 있어 발송 시점에 확인한다. 비밀번호 오류로 인한
+		// 짧은 자동 잠금 때문에 그날 알림이 빠지지 않도록, 하루 넘게 남은 잠금만 관리자 잠금으로 본다.
+		var lockedByAdminAfter = now.AddDays(1);
 		var candidates = await db.UserNotificationSettings.AsNoTracking()
 			.Where(s => s.NotifyDaysBeforeExpiration != null && s.ProtectedDiscordWebhookUrl != null)
+			.Where(s => db.UserRoles
+				.Where(ur => ur.UserId == s.UserId)
+				.Join(db.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+				.Any(name => name == IdentityRoleNames.Administrator || name == IdentityRoleNames.Member))
+			.Where(s => !db.Users.Any(u => u.Id == s.UserId && u.LockoutEnd > lockedByAdminAfter))
 			.ToListAsync(cancellationToken).ConfigureAwait(false);
 
 		foreach (var settings in candidates)

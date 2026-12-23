@@ -18,8 +18,10 @@
 	<MudNavLink Href="Account/Manage/TwoFactorAuthentication"
 				Icon="@Icons.Material.Filled.LockClock">Two-factor authentication</MudNavLink>
 	<MudNavLink Href="Account/Manage/Passkeys" Icon="@Icons.Material.Filled.Password">Passkeys</MudNavLink>
-	<MudNavLink Href="Account/Manage/Notifications"
-				Icon="@Icons.Material.Filled.Notifications">Notifications</MudNavLink>
+	<AuthorizeView Roles="@($"{IdentityRoleNames.Administrator},{IdentityRoleNames.Member}")">
+		<MudNavLink Href="Account/Manage/Notifications"
+					Icon="@Icons.Material.Filled.Notifications">Notifications</MudNavLink>
+	</AuthorizeView>
 	<MudNavLink Href="Account/Manage/PersonalData"
 				Icon="@Icons.Material.Filled.PersonRemove">Personal data</MudNavLink>
 </MudNavMenu>

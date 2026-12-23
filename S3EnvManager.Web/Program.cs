@@ -2,6 +2,7 @@
 using Amazon.KeyManagementService;
 using Amazon.SecurityToken;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Identity;
@@ -47,6 +48,7 @@ builder.Services.AddSingleton<IDecryptCacheAdmin, DecryptCacheAdmin>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<IdentityRedirectManager>();
 builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
+builder.Services.AddScoped<CircuitHandler, RevokedSessionCircuitHandler>();
 
 builder.Services.AddAuthentication(options =>
 	{
@@ -104,6 +106,8 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 	.AddEntityFrameworkStores<ApplicationDbContext>()
 	.AddSignInManager()
 	.AddDefaultTokenProviders();
+builder.Services.Configure<SecurityStampValidatorOptions>(
+	options => options.ValidationInterval = SessionRevalidation.Interval);
 
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 

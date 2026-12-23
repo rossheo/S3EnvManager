@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using S3EnvManager.Database;
 using S3EnvManager.Database.Models;
 using S3EnvManager.Sops;
@@ -538,6 +539,132 @@ public class SecretBundleServiceTests
 	}
 
 	private static Task<bool> IsEnvironmentAvailableAsync() => TestEnvironment.IsPostgresAvailableAsync();
+
+	// 충돌 병합으로 끼어든 상대방의 키는 내 화면에 없었으므로 만료일 맵에도 없다 - 지우면 안 된다.
+	[Fact]
+	public async Task Save_KeepsExpiration_OfKeyNotMentionedInExpirationMap()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var fixture = await Fixture.CreateAsync();
+		var (_, env) = await fixture.RegisterAppAsync("exp-merge-" + Guid.NewGuid().ToString("N")[..8]);
+		var service = fixture.CreateService();
+		var expiresAt = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
+		var theirs = new Dictionary<string, string> { ["MINE"] = "1", ["THEIRS"] = "2" };
+		var first = Assert.IsType<SaveSuccess>(await service.SaveAsync(
+			env.Id, new Dictionary<string, string>(), null, theirs,
+			editedExpirations: new Dictionary<string, DateTimeOffset?>
+				{ ["MINE"] = expiresAt, ["THEIRS"] = expiresAt }));
+
+		Assert.IsType<SaveSuccess>(await service.SaveAsync(
+			env.Id, theirs, first.NewETag, theirs,
+			editedExpirations: new Dictionary<string, DateTimeOffset?> { ["MINE"] = null }));
+
+		var expiration = Assert.Single((await service.LoadForEditAsync(env.Id)).Expirations);
+		Assert.Equal("THEIRS", expiration.Key);
+	}
+
+	// PUT 성공 후 커밋 실패나 외부 편집으로 DB의 ETag 기록이 S3와 어긋나도 저장할 수 있어야 한다.
+	[Fact]
+	public async Task Save_Succeeds_WhenDatabaseETagIsStaleButBaseMatchesS3()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var fixture = await Fixture.CreateAsync();
+		var (_, env) = await fixture.RegisterAppAsync("etag-" + Guid.NewGuid().ToString("N")[..8]);
+		var service = fixture.CreateService();
+		var values = new Dictionary<string, string> { ["FOO"] = "1" };
+		Assert.IsType<SaveSuccess>(
+			await service.SaveAsync(env.Id, new Dictionary<string, string>(), null, values));
+		await using (var db = Fixture.CreateDbContextForAssertions())
+		{
+			(await db.Envs.SingleAsync(e => e.Id == env.Id)).LastKnownETag = "stale";
+			await db.SaveChangesAsync();
+		}
+
+		var session = await service.LoadForEditAsync(env.Id);
+		var saved = Assert.IsType<SaveSuccess>(await service.SaveAsync(
+			env.Id, session.Values, session.BaseETag, new Dictionary<string, string> { ["FOO"] = "2" }));
+
+		await using var assertDb = Fixture.CreateDbContextForAssertions();
+		Assert.Equal(saved.NewETag, (await assertDb.Envs.SingleAsync(e => e.Id == env.Id)).LastKnownETag);
+	}
+
+	// 행 잠금은 S3를 직접 고치는 쓰기를 막지 못한다 - 읽기와 쓰기 사이의 변경은 조건부 쓰기가 잡는다.
+	[Fact]
+	public async Task Save_ReturnsConflict_WhenObjectChangesBetweenReadAndWrite()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var fixture = await Fixture.CreateAsync();
+		var (_, env) = await fixture.RegisterAppAsync("etag-race-" + Guid.NewGuid().ToString("N")[..8]);
+		var service = fixture.CreateService();
+		var values = new Dictionary<string, string> { ["FOO"] = "1" };
+		var first = Assert.IsType<SaveSuccess>(
+			await service.SaveAsync(env.Id, new Dictionary<string, string>(), null, values));
+
+		var racing = fixture.CreateService(inner => new RacingSecretObjectStore(inner));
+		var conflict = Assert.IsType<SaveConflict>(await racing.SaveAsync(
+			env.Id, values, first.NewETag, new Dictionary<string, string> { ["FOO"] = "2" }));
+
+		var session = await service.LoadForEditAsync(env.Id);
+		Assert.Equal("1", session.Values["FOO"]);
+		Assert.Equal(session.BaseETag, conflict.TheirsETag);
+	}
+
+	// PUT 직후 커밋 전에 일시 오류가 나면 delegate가 다시 돈다 - 자기가 쓴 내용을 충돌로 보면 안 된다.
+	[Fact]
+	public async Task Save_Succeeds_WhenTransientFailureAfterPutTriggersRetry()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var fixture = await Fixture.CreateAsync();
+		var (_, env) = await fixture.RegisterAppAsync("etag-retry-" + Guid.NewGuid().ToString("N")[..8]);
+		var failure = new FailFirstEnvUpdateInterceptor();
+		await using var db = new ApplicationDbContext(
+			new DbContextOptionsBuilder<ApplicationDbContext>()
+				.UseNpgsql(PostgresConnectionString, o => o.EnableRetryOnFailure())
+				.AddInterceptors(failure).Options);
+		var service = new SecretBundleService(
+			db, fixture.Store, fixture.Kms, fixture.Kms, new AuditLogger(db, TimeProvider.System),
+			new PrimaryStorageSettingsStore(db, TimeProvider.System), TimeProvider.System);
+
+		Assert.IsType<SaveSuccess>(await service.SaveAsync(
+			env.Id, new Dictionary<string, string>(), null,
+			new Dictionary<string, string> { ["FOO"] = "1" }));
+
+		Assert.True(failure.Failed);
+		Assert.Equal("1", (await service.LoadForEditAsync(env.Id)).Values["FOO"]);
+	}
+
+	private sealed class FailFirstEnvUpdateInterceptor : SaveChangesInterceptor
+	{
+		public bool Failed { get; private set; }
+
+		public override ValueTask<InterceptionResult<Int32>> SavingChangesAsync(
+			DbContextEventData eventData, InterceptionResult<Int32> result,
+			CancellationToken cancellationToken = default)
+		{
+			if (!Failed && eventData.Context!.ChangeTracker.Entries<Env>().Any())
+			{
+				Failed = true;
+				throw new TimeoutException("일시 오류 흉내");
+			}
+			return ValueTask.FromResult(result);
+		}
+	}
 
 	private sealed class Fixture
 	{

@@ -22,9 +22,9 @@ public sealed class CorruptingSecretObjectStore(ISecretObjectStore inner, Int32 
 	}
 
 	public Task<PutSecretObjectResult> PutAsync(
-		string bucket, string key, string content, string? actorEmail = null,
+		string bucket, string key, string content, string? expectedETag, string? actorEmail = null,
 		CancellationToken cancellationToken = default) =>
-		inner.PutAsync(bucket, key, content, actorEmail, cancellationToken);
+		inner.PutAsync(bucket, key, content, expectedETag, actorEmail, cancellationToken);
 
 	public Task RestoreVersionAsync(
 		string bucket, string key, string versionId, CancellationToken cancellationToken = default) =>

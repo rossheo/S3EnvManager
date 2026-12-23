@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using S3EnvManager.Database;
 using S3EnvManager.Database.Models;
@@ -150,6 +151,44 @@ public class KeyExpirationNotificationServiceTests
 		Assert.Contains(sharedSecretName, sent.Content);
 	}
 
+	// 알림에는 전체 App/키 이름이 담긴다 - App 화면을 못 보는 Guest나 관리자가 잠근 계정에게 가면 안 된다.
+	[Theory]
+	[InlineData(IdentityRoleNames.Administrator, null, true)]
+	[InlineData(IdentityRoleNames.Member, null, true)]
+	[InlineData(IdentityRoleNames.Member, 10, true)]
+	[InlineData(IdentityRoleNames.Member, Int32.MaxValue, false)]
+	[InlineData(IdentityRoleNames.Guest, null, false)]
+	public async Task Notifies_OnlyUsersAllowedToSeeApps(
+		string roleName, Int32? lockedForMinutes, bool expectSent)
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		var now = DateTimeOffset.UtcNow;
+		await using var db = CreateDbContext();
+		await ResetNotificationTablesAsync(db);
+		var (_, env) = await RegisterAppAsync(db);
+		var user = await RegisterUserAsync(db, roleName);
+		user.LockoutEnd = lockedForMinutes switch
+		{
+			null => null,
+			Int32.MaxValue => DateTimeOffset.MaxValue, // UserRoleService.SetLockedOutAsync가 쓰는 값.
+			_ => now.AddMinutes(lockedForMinutes.Value),
+		};
+		var webhookUrl = UniqueWebhookUrl();
+		await SetUserNotificationSettingsAsync(db, user.Id, webhookUrl, dDayDays: 7);
+		AddExpiration(db, env.Id, "SOON", now.AddDays(3));
+		await db.SaveChangesAsync();
+
+		var notifier = new FakeDiscordNotifier();
+		await KeyExpirationNotificationService.CheckAndNotifyAsync(
+			db, notifier, DataProtection, new FakeTimeProvider(now), CancellationToken.None);
+
+		Assert.Equal(expectSent, notifier.Sent.Any(s => s.WebhookUrl == webhookUrl));
+	}
+
 	[Fact]
 	public async Task Skips_WhenNoExpirationFallsInsideWindow()
 	{
@@ -235,11 +274,19 @@ public class KeyExpirationNotificationServiceTests
 		return (app, env);
 	}
 
-	private static async Task<ApplicationUser> RegisterUserAsync(ApplicationDbContext db)
+	private static async Task<ApplicationUser> RegisterUserAsync(
+		ApplicationDbContext db, string roleName = IdentityRoleNames.Member)
 	{
 		var email = "notif-" + Guid.NewGuid().ToString("N")[..8] + "@example.com";
 		var user = new ApplicationUser { UserName = email, Email = email };
 		db.Users.Add(user);
+		var role = await db.Roles.SingleOrDefaultAsync(r => r.Name == roleName);
+		if (role is null)
+		{
+			role = new IdentityRole(roleName) { NormalizedName = roleName.ToUpperInvariant() };
+			db.Roles.Add(role);
+		}
+		db.UserRoles.Add(new IdentityUserRole<string> { UserId = user.Id, RoleId = role.Id });
 		await db.SaveChangesAsync();
 		return user;
 	}

@@ -43,9 +43,15 @@ public sealed class FakeSecretObjectStore : ISecretObjectStore
 	}
 
 	public Task<PutSecretObjectResult> PutAsync(
-		string bucket, string key, string content, string? actorEmail = null,
+		string bucket, string key, string content, string? expectedETag, string? actorEmail = null,
 		CancellationToken cancellationToken = default)
 	{
+		var versions = VersionsFor(bucket, key);
+		if (versions.LastOrDefault()?.ETag != expectedETag)
+		{
+			throw new SecretObjectChangedException();
+		}
+
 		var entry = new VersionEntry
 		{
 			VersionId = "v" + Guid.NewGuid().ToString("N"),
@@ -54,7 +60,7 @@ public sealed class FakeSecretObjectStore : ISecretObjectStore
 			ActorEmail = actorEmail,
 			LastModified = DateTimeOffset.UtcNow,
 		};
-		VersionsFor(bucket, key).Add(entry);
+		versions.Add(entry);
 		return Task.FromResult(new PutSecretObjectResult(entry.ETag, entry.VersionId));
 	}
 
