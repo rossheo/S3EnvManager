@@ -22,86 +22,59 @@
 @inject IOptions<InitialAdminSetupOptions> InitialAdminSetupOptions
 @inject IFeatureSwitchService FeatureSwitchService
 
-<PageTitle>Register</PageTitle>
+<PageTitle>회원가입</PageTitle>
 
-<MudText Typo="Typo.h3" GutterBottom="true">Register</MudText>
+<AuthCard Title="회원가입">
+	@if (!_allowRegistration)
+	{
+		<MudAlert Severity="Severity.Warning">현재 신규 회원가입이 비활성화되어 있습니다. 관리자에게 문의하세요.</MudAlert>
+	}
+	else
+	{
+		<StatusMessage Message="@Message" />
+		<EditForm Model="Input" asp-route-returnUrl="@ReturnUrl" method="post"
+			OnValidSubmit="RegisterUser" FormName="register">
+			<DataAnnotationsValidator />
 
-@if (!_allowRegistration)
-{
-	<MudAlert Severity="Severity.Warning">현재 신규 회원가입이 비활성화되어 있습니다. 관리자에게 문의하세요.</MudAlert>
-}
-else
-{
-	<MudGrid>
-		<MudItem md="6">
-			<StatusMessage Message="@Message" />
-			<EditForm Model="Input"
-					  asp-route-returnUrl="@ReturnUrl"
-					  method="post"
-					  OnValidSubmit="RegisterUser"
-					  FormName="register">
-				<DataAnnotationsValidator />
+			<div class="form-stack">
+				<MudStaticTextField For="@(() => Input.Email)" @bind-Value="Input.Email"
+					Variant="Variant.Outlined" Label="이메일"
+					Placeholder="name@example.com"
+					UserAttributes="@(new() { { "autocomplete", "username" },
+						{ "aria-required", "true" } })" />
+				<MudStaticTextField For="@(() => Input.Password)" @bind-Value="Input.Password"
+					Variant="Variant.Outlined" Label="비밀번호"
+					InputType="InputType.Password"
+					HelperText="10자 이상 입력하세요."
+					UserAttributes="@(new() { { "autocomplete", "new-password" },
+						{ "aria-required", "true" } })" />
+				<MudStaticTextField For="@(() => Input.ConfirmPassword)" @bind-Value="Input.ConfirmPassword"
+					Variant="Variant.Outlined" Label="비밀번호 확인"
+					InputType="InputType.Password"
+					UserAttributes="@(new() { { "autocomplete", "new-password" },
+						{ "aria-required", "true" } })" />
+				@if (_bootstrapPending)
+				{
+					<MudAlert Severity="Severity.Info">
+						아직 관리자 계정이 없습니다 - 서버 로그에 출력된 초기 설정 토큰을 입력하면 이
+						계정이 초기 관리자가 됩니다. 비워두거나 값이 틀리면 일반 회원(Guest)으로
+						가입됩니다.
+					</MudAlert>
+					<MudStaticTextField For="@(() => Input.SetupToken)" @bind-Value="Input.SetupToken"
+						Variant="Variant.Outlined" Label="초기 설정 토큰(선택)"
+						Placeholder="서버 로그에 출력된 값"
+						UserAttributes="@(new() { { "autocomplete", "off" } })" />
+				}
+				<MudStaticButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+					FormAction="FormAction.Submit">회원가입</MudStaticButton>
+			</div>
+		</EditForm>
+	}
 
-				<MudText Typo="Typo.body1" GutterBottom="true">Create a new account.</MudText>
-
-				<MudGrid>
-					<MudItem md="12">
-						<MudStaticTextField For="@(() => Input.Email)" @bind-Value="Input.Email"
-											Label="Email" Placeholder="name@example.com"
-											UserAttributes="@(new()
-											{
-												{ "autocomplete", "username" },
-												{ "aria-required", "true" }
-											})" />
-					</MudItem>
-					<MudItem md="12">
-						<MudStaticTextField For="@(() => Input.Password)" @bind-Value="Input.Password"
-											Label="Password"
-											InputType="InputType.Password"
-											Placeholder="password"
-											UserAttributes="@(new()
-											{
-												{ "autocomplete", "new-password" },
-												{ "aria-required", "true" }
-											})" />
-					</MudItem>
-					<MudItem md="12">
-						<MudStaticTextField For="@(() => Input.ConfirmPassword)"
-											@bind-Value="Input.ConfirmPassword"
-											Label="Confirm Password"
-											InputType="InputType.Password"
-											Placeholder="confirm password"
-											UserAttributes="@(new()
-											{
-												{ "autocomplete", "new-password" },
-												{ "aria-required", "true" }
-											})" />
-					</MudItem>
-					@if (_bootstrapPending)
-					{
-						<MudItem md="12">
-							<MudAlert Severity="Severity.Info" Class="mb-2">
-								아직 관리자 계정이 없습니다 - 서버 로그에 출력된 초기 설정 토큰을 입력하면 이
-								계정이 초기 관리자가 됩니다. 비워두거나 값이 틀리면 일반 회원(Guest)으로
-								가입됩니다.
-							</MudAlert>
-							<MudStaticTextField For="@(() => Input.SetupToken)"
-												@bind-Value="Input.SetupToken"
-												Label="초기 설정 토큰(선택)" Placeholder="서버 로그에 출력된 값"
-												UserAttributes="@(new() { { "autocomplete", "off" } } )" />
-						</MudItem>
-					}
-					<MudItem md="12">
-						<MudStaticButton Variant="Variant.Filled"
-										  Color="Color.Primary"
-										  FullWidth="true"
-										  FormAction="FormAction.Submit">Register</MudStaticButton>
-					</MudItem>
-				</MudGrid>
-			</EditForm>
-		</MudItem>
-	</MudGrid>
-}
+	<div class="auth-links">
+		<MudLink Href="Account/Login">이미 계정이 있나요? 로그인</MudLink>
+	</div>
+</AuthCard>
 
 @code {
 	private IEnumerable<IdentityError>? identityErrors;
@@ -117,7 +90,7 @@ else
 	private string? Message =>
 		identityErrors is null
 			? null
-			: $"Error: {string.Join(", ", identityErrors.Select(error => error.Description))}";
+			: $"Error: {string.Join(" ", identityErrors.Select(error => error.Description))}";
 
 	protected override async Task OnInitializedAsync()
 	{
@@ -216,22 +189,22 @@ else
 
 	private sealed class InputModel
 	{
-		[Required]
-		[EmailAddress]
-		[Display(Name = "Email")]
+		[Required(ErrorMessage = "필수 항목입니다.")]
+		[EmailAddress(ErrorMessage = "올바른 이메일 주소를 입력하세요.")]
+		[Display(Name = "이메일")]
 		public string Email { get; set; } = "";
 
-		[Required]
+		[Required(ErrorMessage = "필수 항목입니다.")]
 		[StringLength(100,
-			ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.",
+			ErrorMessage = "{0}: {2}자 이상 {1}자 이하로 입력하세요.",
 			MinimumLength = 10)]
 		[DataType(DataType.Password)]
-		[Display(Name = "Password")]
+		[Display(Name = "비밀번호")]
 		public string Password { get; set; } = "";
 
 		[DataType(DataType.Password)]
-		[Display(Name = "Confirm password")]
-		[Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
+		[Display(Name = "비밀번호 확인")]
+		[Compare("Password", ErrorMessage = "비밀번호와 비밀번호 확인이 일치하지 않습니다.")]
 		public string ConfirmPassword { get; set; } = "";
 
 		[Display(Name = "초기 설정 토큰")]

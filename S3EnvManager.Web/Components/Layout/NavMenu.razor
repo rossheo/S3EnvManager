@@ -4,13 +4,13 @@
 
 @inject NavigationManager NavigationManager
 
-<MudNavMenu>
+<MudNavMenu Class="nav-menu mt-2" aria-label="주 메뉴">
 	<MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">대시보드</MudNavLink>
 	<AuthorizeView Roles="@($"{IdentityRoleNames.Administrator},{IdentityRoleNames.Member}")">
 		<Authorized>
 			<MudNavLink Href="apps"
 						Match="NavLinkMatch.Prefix"
-						Icon="@Icons.Material.Filled.Apps">Apps</MudNavLink>
+						Icon="@Icons.Material.Filled.Apps">App 목록</MudNavLink>
 		</Authorized>
 	</AuthorizeView>
 
@@ -53,7 +53,7 @@
 
 <MudDivider Class="my-2 mx-3" />
 
-<MudNavMenu Class="mb-2">
+<MudNavMenu Class="nav-menu mb-2" aria-label="계정 메뉴">
 	<AuthorizeView>
 		<Authorized>
 			<MudNavLink Href="Account/Manage"
@@ -66,21 +66,21 @@
 				<button type="submit" class="mud-nav-link mud-ripple">
 					<MudIcon Icon="@Icons.Material.Filled.Logout"
 							 Color="Color.Default"
-							 Class="mr-3"></MudIcon> Logout
+							 Class="mr-3"></MudIcon> 로그아웃
 				</button>
 			</form>
 		</Authorized>
 		<NotAuthorized>
 			<MudNavLink Href="Account/Login"
 						Match="NavLinkMatch.Prefix"
-						Icon="@Icons.Material.Filled.Password">Login</MudNavLink>
+						Icon="@Icons.Material.Filled.Password">로그인</MudNavLink>
 		</NotAuthorized>
 	</AuthorizeView>
 </MudNavMenu>
 
-<MudText Typo="Typo.caption" Class="mt-auto pa-3" Style="color: rgba(0, 0, 0, 0.2);">
+<p class="nav-version">
 	v@(VersionInfo.Version) · @VersionInfo.GitBranch · @VersionInfo.GitCommitHash
-</MudText>
+</p>
 
 @code {
 	private string? currentUrl;

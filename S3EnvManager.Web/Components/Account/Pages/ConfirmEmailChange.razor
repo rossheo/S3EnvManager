@@ -9,11 +9,12 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Confirm email change</PageTitle>
+<PageTitle>이메일 변경 확인</PageTitle>
 
-<h1>Confirm email change</h1>
-
-<StatusMessage Message="@message" />
+<AuthCard Title="이메일 변경 확인">
+	<StatusMessage Message="@message" />
+	<MudLink Href="Account/Login">로그인으로 이동</MudLink>
+</AuthCard>
 
 @code {
 	private string? message;
@@ -35,14 +36,14 @@
 		if (UserId is null || Email is null || Code is null)
 		{
 			RedirectManager.RedirectToWithStatus(
-				"Account/Login", "Error: Invalid email change confirmation link.", HttpContext);
+				"Account/Login", "Error: 이메일 변경 확인 링크가 올바르지 않습니다.", HttpContext);
 			return;
 		}
 
 		var user = await UserManager.FindByIdAsync(UserId);
 		if (user is null)
 		{
-			message = "Unable to find user with Id '{userId}'";
+			message = "Error: 사용자를 찾을 수 없습니다.";
 			return;
 		}
 
@@ -50,7 +51,7 @@
 		var result = await UserManager.ChangeEmailAsync(user, Email, code);
 		if (!result.Succeeded)
 		{
-			message = "Error changing email.";
+			message = "Error: 이메일을 변경하지 못했습니다.";
 			return;
 		}
 
@@ -58,11 +59,11 @@
 		var setUserNameResult = await UserManager.SetUserNameAsync(user, Email);
 		if (!setUserNameResult.Succeeded)
 		{
-			message = "Error changing user name.";
+			message = "Error: 사용자 이름을 변경하지 못했습니다.";
 			return;
 		}
 
 		await SignInManager.RefreshSignInAsync(user);
-		message = "Thank you for confirming your email change.";
+		message = "이메일 변경이 확인되었습니다.";
 	}
 }

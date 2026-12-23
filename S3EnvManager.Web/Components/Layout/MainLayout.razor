@@ -2,38 +2,60 @@
 
 @using S3EnvManager.Web.Theme
 
-<MudThemeProvider Theme="AppTheme.Default" />
+@inject NavigationManager NavigationManager
+
+<MudThemeProvider Theme="AppTheme.Light" />
+<MudThemeProvider Theme="AppTheme.Dark" IsDarkMode="true" DefaultScrollbar="true" />
+
+<a class="skip-link" href="@SkipLinkHref">본문으로 건너뛰기</a>
+
 <MudLayout>
 	<MudAppBar Elevation="0" Class="app-bar-bordered">
 		<MudStaticNavDrawerToggle DrawerId="nav-drawer"
 								  @bind-Open="_drawerOpen"
 								  Icon="@Icons.Material.Filled.Menu"
 								  Color="Color.Inherit"
-								  Edge="Edge.Start" />
-		<div class="ml-3 logo-badge">
-			<MudImage Src="@Assets["images/logo.png"]" Alt="S3EnvManager" Width="32" Height="32" />
+								  Edge="Edge.Start"
+								  aria-label="메뉴 열기/닫기"
+								  aria-controls="nav-drawer" />
+		<a href="" class="app-brand">
+			<MudImage Src="@Assets["images/logo.png"]" Alt="" Width="32" Height="32" />
+			<span>S3EnvManager</span>
+		</a>
+		<MudSpacer />
+		<div class="theme-toggle">
+			<button type="button" class="app-icon-button theme-toggle-dark" data-set-theme="dark"
+				aria-label="어두운 테마로 전환" title="어두운 테마로 전환">
+				<MudIcon Icon="@Icons.Material.Outlined.DarkMode" />
+			</button>
+			<button type="button" class="app-icon-button theme-toggle-light" data-set-theme="light"
+				aria-label="밝은 테마로 전환" title="밝은 테마로 전환">
+				<MudIcon Icon="@Icons.Material.Outlined.LightMode" />
+			</button>
 		</div>
-		<MudText Typo="Typo.h5" Class="ml-2">S3EnvManager</MudText>
 	</MudAppBar>
-	<MudDrawer id="nav-drawer" @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="2">
+	<MudDrawer id="nav-drawer" @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0"
+		aria-label="메뉴">
 		<NavMenu />
 	</MudDrawer>
 	<MudMainContent Class="pt-16">
-		<MudContainer MaxWidth="MaxWidth.Large" Class="pa-4">
-			@Body
-		</MudContainer>
+		<main id="main-content" tabindex="-1">
+			<MudContainer MaxWidth="MaxWidth.Large" Class="page-container">
+				@Body
+			</MudContainer>
+		</main>
 	</MudMainContent>
 </MudLayout>
 
-
-<div id="blazor-error-ui" data-nosnippet>
-	An unhandled error has occurred.
-	<a href="." class="reload">Reload</a>
-	<span class="dismiss">🗙</span>
+<div id="blazor-error-ui" role="alert" data-nosnippet>
+	처리하지 못한 오류가 발생했습니다.
+	<a href="." class="reload">새로고침</a>
+	<button type="button" class="dismiss" aria-label="오류 알림 닫기">✕</button>
 </div>
 
 @code {
 	private bool _drawerOpen = true;
+
+	private string SkipLinkHref =>
+		$"{NavigationManager.ToAbsoluteUri(NavigationManager.Uri).PathAndQuery}#main-content";
 }
-
-

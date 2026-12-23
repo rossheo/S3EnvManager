@@ -8,11 +8,12 @@
 @using S3EnvManager.Database
 
 @inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
 @inject UrlEncoder UrlEncoder
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<EnableAuthenticator> Logger
 
-<PageTitle>Configure authenticator app</PageTitle>
+<PageTitle>인증 앱 설정</PageTitle>
 
 @if (recoveryCodes is not null)
 {
@@ -20,71 +21,57 @@
 }
 else
 {
-	<MudText Typo="Typo.h6" GutterBottom="true">Configure authenticator app</MudText>
-
+	<PageHeader Title="인증 앱 설정">아래 순서대로 진행하면 2단계 인증이 켜집니다.</PageHeader>
 	<StatusMessage Message="@message" />
 
-	<MudText Typo="Typo.body1" GutterBottom="true">
-		To use an authenticator app go through the following steps:
-	</MudText>
-
-	<ol class="list">
+	<ol class="step-list">
 		<li>
-			<MudText Typo="Typo.body2">
-				Download a two-factor authenticator app like Microsoft Authenticator for
-				<MudLink Target="_blank"
-						 Href="https://go.microsoft.com/fwlink/?Linkid=825072">Android</MudLink> and
-				<MudLink Target="_blank"
-						 Href="https://go.microsoft.com/fwlink/?Linkid=825073">iOS</MudLink> or
-				Google Authenticator for
-				<MudLink Target="_blank"
-						Href="https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2&amp;hl=en">Android</MudLink> and
-				<MudLink Target="_blank"
-						 Href="https://itunes.apple.com/us/app/google-authenticator/id388497605?mt=8"
-						 >iOS</MudLink>.
-			</MudText>
+			<p>휴대폰에 인증 앱을 설치하세요. 아래 링크는 새 탭에서 열립니다.</p>
+			<ul>
+				<li>
+					Microsoft Authenticator:
+					<MudLink Target="_blank" aria-label="Microsoft Authenticator Android용(새 탭)"
+						Href="https://go.microsoft.com/fwlink/?Linkid=825072">Android</MudLink>,
+					<MudLink Target="_blank" aria-label="Microsoft Authenticator iOS용(새 탭)"
+						Href="https://go.microsoft.com/fwlink/?Linkid=825073">iOS</MudLink>
+				</li>
+				<li>
+					Google Authenticator:
+					<MudLink Target="_blank" aria-label="Google Authenticator Android용(새 탭)"
+						Href="@GoogleAuthenticatorAndroidUrl">Android</MudLink>,
+					<MudLink Target="_blank" aria-label="Google Authenticator iOS용(새 탭)"
+						Href="https://itunes.apple.com/us/app/google-authenticator/id388497605?mt=8">
+							iOS</MudLink>
+				</li>
+			</ul>
 		</li>
 		<li>
-			<MudText Typo="Typo.body2">
-				Scan the QR Code or enter this key into your two factor authenticator app.
-				Spaces and casing do not matter:
-			</MudText>
-
-			<MudAlert Variant="Variant.Text"
-					  Severity="Severity.Info"
-					  Icon="@Icons.Material.Filled.Key">@sharedKey</MudAlert>
-
-			<qr-code data-url="@authenticatorUri"></qr-code>
+			<p>인증 앱으로 QR 코드를 스캔하거나 아래 키를 직접 입력하세요. 띄어쓰기와 대소문자는 구분하지 않습니다.</p>
+			<p><code class="code-text">@sharedKey</code></p>
+			<qr-code data-url="@authenticatorUri" role="img" aria-label="인증 앱 등록용 QR 코드"></qr-code>
 		</li>
 		<li>
-			<MudText Typo="Typo.body2">
-				Once you have scanned the QR code or input the key above, your two factor
-				authentication app will provide you
-				with a unique code. Enter the code in the confirmation box below.
-			</MudText>
-
+			<p>인증 앱에 표시된 코드를 입력하세요.</p>
 			<EditForm Model="Input" FormName="send-code" OnValidSubmit="OnValidSubmitAsync" method="post">
 				<DataAnnotationsValidator />
-				<MudGrid>
-					<MudItem md="12">
-						<MudStaticTextField @bind-Value="@Input.Code"
-											For="@(() => Input.Code)"
-											Label="Verification Code"
-											HelperText="Please enter the code." />
-					</MudItem>
-					<MudItem md="12">
-						<MudStaticButton Variant="Variant.Filled"
-										  Color="Color.Primary"
-										  FullWidth="true"
-										  FormAction="FormAction.Submit">Verify</MudStaticButton>
-					</MudItem>
-				</MudGrid>
+				<div class="form-stack">
+					<MudStaticTextField For="@(() => Input.Code)" @bind-Value="Input.Code"
+						Variant="Variant.Outlined" Label="인증 코드"
+						UserAttributes="@(new() { { "autocomplete", "one-time-code" },
+							{ "aria-required", "true" }, { "inputmode", "numeric" } })" />
+					<div>
+						<MudStaticButton Variant="Variant.Filled" Color="Color.Primary"
+							FormAction="FormAction.Submit">확인</MudStaticButton>
+					</div>
+				</div>
 			</EditForm>
 		</li>
 	</ol>
 }
 
 @code {
+	private const string GoogleAuthenticatorAndroidUrl =
+		"https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2";
 	private const string AuthenticatorUriFormat = "otpauth://totp/{0}:{1}?secret={2}&issuer={0}&digits=6";
 
 	private string? message;
@@ -127,15 +114,16 @@ else
 
 		if (!is2faTokenValid)
 		{
-			message = "Error: Verification code is invalid.";
+			message = "Error: 인증 코드가 올바르지 않습니다.";
 			return;
 		}
 
 		await UserManager.SetTwoFactorEnabledAsync(user, true);
+		await SignInManager.RefreshSignInAsync(user);
 		var userId = await UserManager.GetUserIdAsync(user);
 		Logger.LogInformation("User with ID '{UserId}' has enabled 2FA with an authenticator app.", userId);
 
-		message = "Your authenticator app has been verified.";
+		message = "인증 앱을 확인했습니다.";
 
 		if (await UserManager.CountRecoveryCodesAsync(user) == 0)
 		{
@@ -154,6 +142,9 @@ else
 		if (string.IsNullOrEmpty(unformattedKey))
 		{
 			await UserManager.ResetAuthenticatorKeyAsync(user);
+			// 키를 만들면 보안 스탬프가 바뀐다 - 로그인 쿠키를 갱신하지 않으면 인증 앱을 설치하는 사이에
+			// 로그아웃되어 코드를 제출할 수 없다.
+			await SignInManager.RefreshSignInAsync(user);
 			unformattedKey = await UserManager.GetAuthenticatorKeyAsync(user);
 		}
 
@@ -192,12 +183,12 @@ else
 
 	private sealed class InputModel
 	{
-		[Required]
+		[Required(ErrorMessage = "필수 항목입니다.")]
 		[StringLength(7,
-			ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.",
+			ErrorMessage = "{0}: {2}자 이상 {1}자 이하로 입력하세요.",
 			MinimumLength = 6)]
 		[DataType(DataType.Text)]
-		[Display(Name = "Verification Code")]
+		[Display(Name = "인증 코드")]
 		public string Code { get; set; } = "";
 	}
 }

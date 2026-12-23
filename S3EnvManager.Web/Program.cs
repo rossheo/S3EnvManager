@@ -8,12 +8,14 @@ using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using MudBlazor;
 using MudBlazor.Services;
 using S3EnvManager.Database;
 using S3EnvManager.Sops;
 using S3EnvManager.Web.Components;
 using S3EnvManager.Web.Components.Account;
 using S3EnvManager.Web.Services;
+using S3EnvManager.Web.Theme;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
@@ -22,6 +24,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
 builder.Services.AddMudServices();
+builder.Services.AddTransient<MudLocalizer, KoreanMudLocalizer>();
+// 화면은 한국어뿐이므로 브라우저 언어가 영어여도 한국어 문구를 쓴다.
+builder.Services.AddLocalizationInterceptor(services => new DefaultLocalizationInterceptor(
+	services.GetRequiredService<ILoggerFactory>(), services.GetRequiredService<MudLocalizer>())
+{
+	IgnoreDefaultEnglish = true,
+});
 
 builder.Services.AddRazorComponents()
 	.AddInteractiveServerComponents();
@@ -105,7 +114,8 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 	.AddRoles<IdentityRole>()
 	.AddEntityFrameworkStores<ApplicationDbContext>()
 	.AddSignInManager()
-	.AddDefaultTokenProviders();
+	.AddDefaultTokenProviders()
+	.AddErrorDescriber<KoreanIdentityErrorDescriber>();
 builder.Services.Configure<SecurityStampValidatorOptions>(
 	options => options.ValidationInterval = SessionRevalidation.Interval);
 

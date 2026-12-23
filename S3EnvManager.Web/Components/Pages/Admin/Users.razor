@@ -17,7 +17,9 @@
 
 <PageTitle>사용자 역할 관리</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">사용자 역할 관리</MudText>
+<PageHeader Title="사용자 역할 관리">
+	역할과 잠금은 바꾸는 즉시 적용됩니다. 본인 계정의 역할과 잠금은 바꿀 수 없습니다.
+</PageHeader>
 
 @if (_errorMessage is not null)
 {
@@ -26,41 +28,50 @@
 
 @if (_users is null)
 {
-	<MudProgressCircular Color="Color.Default" Indeterminate="true" />
+	<LoadingState />
 }
 else
 {
-	<MudTable Items="_users" Hover="true" Elevation="0">
+	<MudTable Items="_users" Hover="true" Elevation="0" Outlined="true">
 		<HeaderContent>
 			<MudTh>이메일</MudTh>
 			<MudTh>역할</MudTh>
-			<MudTh>계정 잠김</MudTh>
+			<MudTh>계정 잠금</MudTh>
 		</HeaderContent>
 		<RowTemplate>
 			<MudTd DataLabel="이메일">
 				@context.Email
 				@if (context.UserId == _currentUserId)
 				{
-					<MudChip T="string" Size="Size.Small" Color="Color.Info" Class="ml-2">나</MudChip>
+					<MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Text"
+						Class="ml-2">나</MudChip>
 				}
 			</MudTd>
 			<MudTd DataLabel="역할">
 				<MudSelect T="string" Value="@(context.Role ?? string.Empty)"
 					ValueChanged="@(newRole => ChangeRoleAsync(context.UserId, newRole))"
-					Disabled="@(context.UserId == _currentUserId)" Style="width: 180px;">
-					<MudSelectItem Value="@IdentityRoleNames.Administrator">Administrator</MudSelectItem>
-					<MudSelectItem Value="@IdentityRoleNames.Member">Member</MudSelectItem>
-					<MudSelectItem Value="@IdentityRoleNames.Guest">Guest</MudSelectItem>
+					Disabled="@(context.UserId == _currentUserId)" Style="width: 180px;"
+					ToStringFunc="RoleLabel" aria-label="@($"{context.Email} 역할")">
+					<MudSelectItem Value="@IdentityRoleNames.Administrator">
+						@RoleLabel(IdentityRoleNames.Administrator)
+					</MudSelectItem>
+					<MudSelectItem Value="@IdentityRoleNames.Member">
+						@RoleLabel(IdentityRoleNames.Member)
+					</MudSelectItem>
+					<MudSelectItem Value="@IdentityRoleNames.Guest">
+						@RoleLabel(IdentityRoleNames.Guest)
+					</MudSelectItem>
 				</MudSelect>
 			</MudTd>
-			<MudTd DataLabel="계정 잠김">
+			<MudTd DataLabel="계정 잠금">
 				<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
 					<MudSwitch T="bool" Value="@context.IsLockedOut"
 						ValueChanged="@(lockedOut => SetLockedOutAsync(context.UserId, lockedOut))"
+						AriaLabel="@($"{context.Email} 계정 잠금")"
 						Color="Color.Error" Disabled="@(context.UserId == _currentUserId)" />
-					<MudText Typo="Typo.body2" Color="@(context.IsLockedOut ? Color.Error : Color.Default)">
+					<StatusLabel Severity="@(context.IsLockedOut ? Severity.Error : Severity.Success)">
 						@(context.IsLockedOut ? "잠김" : "활성")
-					</MudText>
+					</StatusLabel>
 				</MudStack>
 			</MudTd>
 		</RowTemplate>
@@ -84,6 +95,15 @@ else
 
 		await ReloadAsync();
 	}
+
+	private static string RoleLabel(string? role) => role switch
+	{
+		IdentityRoleNames.Administrator => "관리자",
+		IdentityRoleNames.Member => "멤버",
+		IdentityRoleNames.Guest => "게스트",
+		null or "" => "역할 없음",
+		_ => role,
+	};
 
 	private async Task ReloadAsync()
 	{

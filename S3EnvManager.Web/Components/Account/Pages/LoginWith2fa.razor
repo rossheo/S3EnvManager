@@ -9,44 +9,37 @@
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<LoginWith2fa> Logger
 
-<PageTitle>Two-factor authentication</PageTitle>
+<PageTitle>2단계 인증</PageTitle>
 
-<h1>Two-factor authentication</h1>
-<MudDivider />
-<StatusMessage Message="@message" />
-<p>Your login is protected with an authenticator app. Enter your authenticator code below.</p>
-<div class="row">
-	<div class="col-md-4">
+<AuthCard Title="2단계 인증">
+	<Description>인증 앱에 표시된 6자리 코드를 입력하세요.</Description>
+	<ChildContent>
+		<StatusMessage Message="@message" />
 		<EditForm Model="Input" FormName="login-with-2fa" OnValidSubmit="OnValidSubmitAsync" method="post">
 			<input type="hidden" name="ReturnUrl" value="@ReturnUrl" />
 			<input type="hidden" name="RememberMe" value="@RememberMe" />
 			<DataAnnotationsValidator />
-			<ValidationSummary class="text-danger" role="alert" />
-			<div class="form-floating mb-3">
-				<InputText @bind-Value="Input.TwoFactorCode"
-						   id="Input.TwoFactorCode"
-						   class="form-control"
-						   autocomplete="off" />
-				<label for="Input.TwoFactorCode" class="form-label">Authenticator code</label>
-				<ValidationMessage For="() => Input.TwoFactorCode" class="text-danger" />
-			</div>
-			<div class="checkbox mb-3">
-				<label for="remember-machine" class="form-label">
+
+			<div class="form-stack">
+				<MudStaticTextField For="@(() => Input.TwoFactorCode)" @bind-Value="Input.TwoFactorCode"
+					Variant="Variant.Outlined" Label="인증 코드"
+					UserAttributes="@(new() { { "autocomplete", "one-time-code" },
+						{ "aria-required", "true" }, { "inputmode", "numeric" } })" />
+				<label class="check-row">
 					<InputCheckbox @bind-Value="Input.RememberMachine" />
-					Remember this machine
+					이 기기에서는 다시 묻지 않기
 				</label>
-			</div>
-			<div>
-				<button type="submit" class="w-100 btn btn-lg btn-primary">Log in</button>
+				<MudStaticButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+					FormAction="FormAction.Submit">로그인</MudStaticButton>
 			</div>
 		</EditForm>
-	</div>
-</div>
-<p>
-	Don't have access to your authenticator device? You can
-	<a class="mud-link mud-primary-text mud-link-underline-hover"
-	   href="Account/LoginWithRecoveryCode?ReturnUrl=@ReturnUrl">log in with a recovery code</a>.
-</p>
+
+		<div class="auth-links">
+			<a class="mud-link mud-primary-text mud-link-underline-always"
+				href="Account/LoginWithRecoveryCode?ReturnUrl=@ReturnUrl">인증 앱을 쓸 수 없나요? 복구 코드로 로그인</a>
+		</div>
+	</ChildContent>
+</AuthCard>
 
 @code {
 	private string? message;
@@ -88,21 +81,21 @@
 		else
 		{
 			Logger.LogWarning("Invalid authenticator code entered for user with ID '{UserId}'.", userId);
-			message = "Error: Invalid authenticator code.";
+			message = "Error: 인증 코드가 올바르지 않습니다.";
 		}
 	}
 
 	private sealed class InputModel
 	{
-		[Required]
+		[Required(ErrorMessage = "필수 항목입니다.")]
 		[StringLength(7,
-			ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.",
+			ErrorMessage = "{0}: {2}자 이상 {1}자 이하로 입력하세요.",
 			MinimumLength = 6)]
 		[DataType(DataType.Text)]
-		[Display(Name = "Authenticator code")]
+		[Display(Name = "인증 코드")]
 		public string? TwoFactorCode { get; set; }
 
-		[Display(Name = "Remember this machine")]
+		[Display(Name = "이 기기 기억")]
 		public bool RememberMachine { get; set; }
 	}
 }

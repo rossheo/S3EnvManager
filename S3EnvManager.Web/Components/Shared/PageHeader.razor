@@ -1,0 +1,28 @@
+@* 모든 화면이 같은 자리에 하나의 h1을 갖도록 하는 공용 머리글 - Routes.razor의 FocusOnNavigate가 이 h1로
+	포커스를 옮겨 화면이 바뀌었음을 스크린 리더에 알린다. *@
+<div class="page-header">
+	@if (Breadcrumbs is not null)
+	{
+		<MudBreadcrumbs Items="Breadcrumbs" AriaLabel="현재 위치" Class="page-breadcrumbs" />
+	}
+	<div class="page-header-row">
+		<div class="page-header-text">
+			<MudText Typo="Typo.h4" HtmlTag="h1">@Title</MudText>
+			@if (ChildContent is not null)
+			{
+				<div class="page-header-description">@ChildContent</div>
+			}
+		</div>
+		@if (Actions is not null)
+		{
+			<div class="page-header-actions">@Actions</div>
+		}
+	</div>
+</div>
+
+@code {
+	[Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+	[Parameter] public IReadOnlyList<BreadcrumbItem>? Breadcrumbs { get; set; }
+	[Parameter] public RenderFragment? ChildContent { get; set; }
+	[Parameter] public RenderFragment? Actions { get; set; }
+}

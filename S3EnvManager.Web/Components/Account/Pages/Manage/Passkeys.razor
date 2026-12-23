@@ -8,67 +8,59 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Manage your passkeys</PageTitle>
+<PageTitle>패스키</PageTitle>
 
-<MudText Typo="Typo.h6" GutterBottom="true">Manage your passkeys</MudText>
-
+<PageHeader Title="패스키">
+	비밀번호 대신 지문, 얼굴, 기기 PIN 등으로 로그인합니다.
+</PageHeader>
 <StatusMessage />
 
 @if (currentPasskeys is { Count: > 0 })
 {
-	<table class="table">
-		<tbody>
-			@foreach (var passkey in currentPasskeys)
-			{
-				<tr>
-					<td>@(passkey.Name ?? "Unnamed passkey")</td>
-					<td>
-						@{
-							var credentialId = Base64Url.EncodeToString(passkey.CredentialId);
-						}
-						<form @formname="@($"update-passkey-{credentialId}")"
-							  @onsubmit="UpdatePasskey"
-							  method="post">
-							<AntiforgeryToken />
-							<div>
-								<input type="hidden" name="CredentialId" value="@credentialId" />
-								<button type="submit"
-										name="Action"
-										value="rename"
-										class="btn btn-primary"
-										title="Rename this passkey">Rename</button>
-								<button type="submit"
-										name="Action"
-										value="delete"
-										class="btn btn-danger"
-										title="Remove this passkey from your account">Delete</button>
-							</div>
-						</form>
-					</td>
-				</tr>
-			}
-		</tbody>
-	</table>
+	<ul class="item-list">
+		@foreach (var passkey in currentPasskeys)
+		{
+			var credentialId = Base64Url.EncodeToString(passkey.CredentialId);
+			var passkeyName = passkey.Name ?? "이름 없는 패스키";
+			<li>
+				<span>@passkeyName</span>
+				<form @formname="@($"update-passkey-{credentialId}")"
+					@onsubmit="UpdatePasskey" method="post">
+					<AntiforgeryToken />
+					<input type="hidden" name="CredentialId" value="@credentialId" />
+					<div class="button-row">
+						<button type="submit" name="Action" value="rename"
+							class="mud-button-root mud-button mud-button-outlined
+								mud-button-outlined-primary mud-button-outlined-size-small"
+							aria-label="@passkeyName 이름 변경">이름 변경</button>
+						<button type="submit" name="Action" value="delete"
+							class="mud-button-root mud-button mud-button-outlined
+								mud-button-outlined-error mud-button-outlined-size-small"
+							aria-label="@passkeyName 삭제">삭제</button>
+					</div>
+				</form>
+			</li>
+		}
+	</ul>
 }
 else
 {
-	<MudText Typo="Typo.body1">No passkeys are registered.</MudText>
+	<p class="section-note">등록된 패스키가 없습니다.</p>
 }
 
 <form @formname="add-passkey" @onsubmit="AddPasskey" method="post">
 	<AntiforgeryToken />
 	@if (currentPasskeys is { Count: >= MaxPasskeyCount })
 	{
-		<MudText Typo="Typo.body2" Color="Color.Error">
-			You have reached the maximum number of allowed passkeys.
-			Please delete one before adding a new one.
-		</MudText>
+		<MudAlert Severity="Severity.Warning">
+			등록할 수 있는 패스키 수를 모두 채웠습니다. 새로 추가하려면 기존 패스키를 삭제하세요.
+		</MudAlert>
 	}
 	else
 	{
-		<PasskeySubmit Operation="PasskeyOperation.Create"
-						Name="Input"
-						class="btn btn-primary">Add a new passkey</PasskeySubmit>
+		<PasskeySubmit Operation="PasskeyOperation.Create" Name="Input"
+			class="mud-button-root mud-button mud-button-filled
+				mud-button-filled-primary mud-button-filled-size-medium">패스키 추가</PasskeySubmit>
 	}
 </form>
 
@@ -120,14 +112,14 @@ else
 		if (string.IsNullOrEmpty(Input.CredentialJson))
 		{
 			RedirectManager.RedirectToCurrentPageWithStatus(
-				"Error: The browser did not provide a passkey.", HttpContext);
+				"Error: 브라우저가 패스키를 전달하지 않았습니다.", HttpContext);
 			return;
 		}
 
 		if (currentPasskeys!.Count >= MaxPasskeyCount)
 		{
 			RedirectManager.RedirectToCurrentPageWithStatus(
-				"Error: You have reached the maximum number of allowed passkeys.", HttpContext);
+				"Error: 등록할 수 있는 패스키 수를 모두 채웠습니다.", HttpContext);
 			return;
 		}
 
@@ -135,7 +127,7 @@ else
 		if (!attestationResult.Succeeded)
 		{
 			RedirectManager.RedirectToCurrentPageWithStatus(
-				$"Error: Could not add the passkey: {attestationResult.Failure.Message}", HttpContext);
+				$"Error: 패스키를 추가하지 못했습니다: {attestationResult.Failure.Message}", HttpContext);
 			return;
 		}
 
@@ -143,7 +135,7 @@ else
 		if (!addPasskeyResult.Succeeded)
 		{
 			RedirectManager.RedirectToCurrentPageWithStatus(
-				"Error: The passkey could not be added to your account.", HttpContext);
+				"Error: 패스키를 계정에 추가하지 못했습니다.", HttpContext);
 			return;
 		}
 
@@ -163,7 +155,7 @@ else
 				break;
 			default:
 				RedirectManager.RedirectToCurrentPageWithStatus(
-					$"Error: Unknown action '{Action}'.", HttpContext);
+					$"Error: 알 수 없는 작업입니다: '{Action}'", HttpContext);
 				break;
 		}
 	}
@@ -184,7 +176,7 @@ else
 		catch (FormatException)
 		{
 			RedirectManager.RedirectToCurrentPageWithStatus(
-				"Error: The specified passkey ID had an invalid format.", HttpContext);
+				"Error: 패스키 ID 형식이 올바르지 않습니다.", HttpContext);
 			return;
 		}
 
@@ -192,10 +184,10 @@ else
 		if (!result.Succeeded)
 		{
 			RedirectManager.RedirectToCurrentPageWithStatus(
-				"Error: The passkey could not be deleted.", HttpContext);
+				"Error: 패스키를 삭제하지 못했습니다.", HttpContext);
 			return;
 		}
 
-		RedirectManager.RedirectToCurrentPageWithStatus("Passkey deleted successfully.", HttpContext);
+		RedirectManager.RedirectToCurrentPageWithStatus("패스키를 삭제했습니다.", HttpContext);
 	}
 }

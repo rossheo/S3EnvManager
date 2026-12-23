@@ -1,0 +1,23 @@
+<MudDialog DefaultFocus="DefaultFocus.FirstChild">
+	<DialogContent>
+		<div class="confirm-message">@Message</div>
+	</DialogContent>
+	<DialogActions>
+		<MudButton OnClick="Cancel">취소</MudButton>
+		<MudButton Variant="Variant.Filled" Color="@(Destructive ? Color.Error : Color.Primary)"
+			OnClick="Confirm">
+			@ConfirmText
+		</MudButton>
+	</DialogActions>
+</MudDialog>
+
+@code {
+	[CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+	[Parameter] public string Message { get; set; } = string.Empty;
+	[Parameter] public string ConfirmText { get; set; } = "확인";
+	[Parameter] public bool Destructive { get; set; }
+
+	private void Confirm() => MudDialog.Close(DialogResult.Ok(true));
+	private void Cancel() => MudDialog.Cancel();
+}

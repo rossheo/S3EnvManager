@@ -1,0 +1,14 @@
+<div class="empty-state">
+	<MudIcon Icon="@Icon" Size="Size.Large" />
+	<p class="empty-state-title">@Title</p>
+	@if (ChildContent is not null)
+	{
+		<div class="empty-state-body">@ChildContent</div>
+	}
+</div>
+
+@code {
+	[Parameter] public string Icon { get; set; } = Icons.Material.Outlined.Inbox;
+	[Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+	[Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -5,6 +5,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @using S3EnvManager.Database
+@using S3EnvManager.Web.Services
 
 @inject ApplicationDbContext Db
 
@@ -14,18 +15,14 @@
 
 <PageTitle>감사 로그</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">감사 로그</MudText>
-<MudText Typo="Typo.body2" Class="mb-1">다음 운영 이벤트를 기록합니다(값은 남기지 않고 어떤 키가 바뀌었는지만 남깁니다):</MudText>
-<ul class="mud-typography-body2 mb-2" style="padding-left: 1.25rem; margin: 0;">
-	<li>시크릿 편집</li>
-	<li>자격증명 발급/폐기</li>
-	<li>버킷 자가 치유</li>
-	<li>CMK 등록/승격</li>
-	<li>데이터 키 로테이션</li>
-</ul>
-<MudText Typo="Typo.body2" Class="mb-4">180일 지난 로그는 자동 삭제됩니다.</MudText>
+<PageHeader Title="감사 로그">
+	시크릿, 자격증명, CMK, 사용자 권한 등 운영 이벤트를 기록합니다. 값은 남기지 않고 어떤 키가 바뀌었는지만 남기며,
+	180일이 지난 로그는 자동으로 삭제됩니다.
+</PageHeader>
 
-<MudTable ServerData="ServerReloadAsync" Hover="true" Elevation="0" Dense="true" Loading="_loading">
+<MudTable ServerData="ServerReloadAsync" Hover="true" Elevation="0"
+	Outlined="true" Dense="true" Loading="_loading"
+	TableAttributes="@(new Dictionary<string, object?> { ["aria-label"] = "감사 로그" })">
 	<HeaderContent>
 		<MudTh Style="white-space: nowrap;">발생 시각</MudTh>
 		<MudTh>이벤트</MudTh>
@@ -37,11 +34,14 @@
 		<MudTd DataLabel="발생 시각" Style="white-space: nowrap;">
 			@context.OccurredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
 		</MudTd>
-		<MudTd DataLabel="이벤트">@context.EventType</MudTd>
+		<MudTd DataLabel="이벤트">
+			<span title="@context.EventType">@AuditEventLabels.Get(context.EventType)</span>
+		</MudTd>
 		<MudTd DataLabel="행위자">@(context.ActorEmail ?? "(시스템)")</MudTd>
 		<MudTd DataLabel="App">@(context.AppName ?? "-")</MudTd>
 		<MudTd DataLabel="상세">
-			<SecretValuePreview Value="@context.Details" ReadOnly="true" Title="이벤트 상세" />
+			<SecretValuePreview Value="@context.Details" ReadOnly="true" Title="이벤트 상세"
+				Label="이벤트 상세" />
 		</MudTd>
 	</RowTemplate>
 	<NoRecordsContent>
@@ -49,12 +49,13 @@
 	</NoRecordsContent>
 	<PagerContent>
 		<MudTablePager PageSizeOptions="new[] { 25, 50, 100 }"
+			RowsPerPageString="페이지당 건수:"
 			InfoFormat="{first_item}-{last_item} / 총 {all_items}건" />
 	</PagerContent>
 </MudTable>
 
 @code {
-	private Boolean _loading;
+	private bool _loading;
 
 	private async Task<TableData<Row>> ServerReloadAsync(
 		TableState state, CancellationToken cancellationToken)

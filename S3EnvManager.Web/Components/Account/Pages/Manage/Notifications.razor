@@ -15,44 +15,38 @@
 <MudPopoverProvider />
 <MudSnackbarProvider />
 
-<PageTitle>Notifications</PageTitle>
+<PageTitle>알림</PageTitle>
 
-<MudText Typo="Typo.h6" GutterBottom="true">Notifications</MudText>
+<PageHeader Title="알림">
+	Discord 웹훅 URL과 D-Day(만료 며칠 전부터 알림받을지)를 설정하면, 매일 한 번씩 만료가 가깝거나 이미 지난 키가
+	있는지 확인해 Discord로 알려드립니다.
+</PageHeader>
 
 @if (_userId is null || _switches is null)
 {
-	<MudProgressCircular Color="Color.Default" Indeterminate="true" />
+	<LoadingState />
 }
 else
 {
-	<MudText Typo="Typo.body2" Class="mb-4">
-		Discord 웹훅 URL과 D-Day(만료 며칠 전부터 알림받을지)를 설정하면, 매일 한 번씩 D-Day 창 안에
-		든(또는 이미 지난) 만료 키가 있는지 확인해 Discord로 알려드립니다.
-	</MudText>
-
 	@if (_errorMessage is not null)
 	{
 		<MudAlert Severity="Severity.Error" Class="mb-4">@_errorMessage</MudAlert>
 	}
 
-	<MudGrid>
-		<MudItem md="12">
-			<MudTextField @bind-Value="_webhookUrl" Label="Discord 웹훅 URL"
-				Placeholder="https://discord.com/api/webhooks/..." Immediate="true" />
-		</MudItem>
-		<MudItem md="12">
-			<MudNumericField @bind-Value="_dDayDays" Label="D-Day (며칠 전부터 알림)"
-				Placeholder="예: 7" Immediate="true" Min="1" Max="3650" />
-		</MudItem>
-		<MudItem md="12">
+	<div class="form-stack">
+		<MudTextField @bind-Value="_webhookUrl" Variant="Variant.Outlined" Label="Discord 웹훅 URL"
+			Placeholder="https://discord.com/api/webhooks/..." Immediate="true" />
+		<MudNumericField @bind-Value="_dDayDays" Variant="Variant.Outlined" Label="D-Day (며칠 전부터 알림)"
+			Placeholder="예: 7" Immediate="true" Min="1" Max="3650" HideSpinButtons="true" />
+		<div>
 			<MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_saving">
 				@(_saving ? "저장 중..." : "저장")
 			</MudButton>
-		</MudItem>
-	</MudGrid>
+		</div>
+	</div>
 
-	<MudText Typo="Typo.subtitle1" Class="mt-6 mb-2">알림 종류</MudText>
-	<MudTable Items="_switches" Hover="true" Elevation="0">
+	<MudText Typo="Typo.h6" HtmlTag="h2" Class="mt-8 mb-2">알림 종류</MudText>
+	<MudTable Items="_switches" Hover="true" Elevation="0" Outlined="true">
 		<HeaderContent>
 			<MudTh>알림</MudTh>
 			<MudTh>활성화</MudTh>
@@ -63,7 +57,7 @@ else
 			<MudTd DataLabel="활성화">
 				<MudSwitch T="bool" Value="@context.Enabled"
 					ValueChanged="@(enabled => SetSwitchAsync(context.AlertType, enabled))"
-					Color="Color.Primary" />
+					AriaLabel="@($"{context.AlertType} 알림 활성화")" Color="Color.Primary" />
 			</MudTd>
 			<MudTd DataLabel="설명">@context.Description</MudTd>
 		</RowTemplate>

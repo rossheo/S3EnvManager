@@ -9,35 +9,29 @@
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<LoginWithRecoveryCode> Logger
 
-<PageTitle>Recovery code verification</PageTitle>
+<PageTitle>복구 코드로 로그인</PageTitle>
 
-<h1>Recovery code verification</h1>
-<MudDivider />
-<StatusMessage Message="@message" />
-<p>
-	You have requested to log in with a recovery code. This login will not be remembered until you provide
-	an authenticator app code at log in or disable 2FA and log in again.
-</p>
-<div class="row">
-	<div class="col-md-4">
-		<EditForm Model="Input"
-				  FormName="login-with-recovery-code"
-				  OnValidSubmit="OnValidSubmitAsync"
-				  method="post">
+<AuthCard Title="복구 코드로 로그인">
+	<Description>
+		2단계 인증을 설정할 때 받은 복구 코드 하나를 입력하세요. 이 로그인은 기억되지 않으므로, 다음에도
+		인증 앱 코드나 다른 복구 코드가 필요합니다.
+	</Description>
+	<ChildContent>
+		<StatusMessage Message="@message" />
+		<EditForm Model="Input" FormName="login-with-recovery-code" OnValidSubmit="OnValidSubmitAsync"
+			method="post">
 			<DataAnnotationsValidator />
-			<ValidationSummary class="text-danger" role="alert" />
-			<div class="form-floating mb-3">
-				<InputText @bind-Value="Input.RecoveryCode"
-						   class="form-control"
-						   autocomplete="off"
-						   placeholder="RecoveryCode" />
-				<label for="recovery-code" class="form-label">Recovery Code</label>
-				<ValidationMessage For="() => Input.RecoveryCode" class="text-danger" />
+
+			<div class="form-stack">
+				<MudStaticTextField For="@(() => Input.RecoveryCode)" @bind-Value="Input.RecoveryCode"
+					Variant="Variant.Outlined" Label="복구 코드"
+					UserAttributes="@(new() { { "autocomplete", "off" }, { "aria-required", "true" } })" />
+				<MudStaticButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+					FormAction="FormAction.Submit">로그인</MudStaticButton>
 			</div>
-			<button type="submit" class="w-100 btn btn-lg btn-primary">Log in</button>
 		</EditForm>
-	</div>
-</div>
+	</ChildContent>
+</AuthCard>
 
 @code {
 	private string? message;
@@ -77,15 +71,15 @@
 		else
 		{
 			Logger.LogWarning("Invalid recovery code entered for user with ID '{UserId}' ", userId);
-			message = "Error: Invalid recovery code entered.";
+			message = "Error: 복구 코드가 올바르지 않습니다.";
 		}
 	}
 
 	private sealed class InputModel
 	{
-		[Required]
+		[Required(ErrorMessage = "필수 항목입니다.")]
 		[DataType(DataType.Text)]
-		[Display(Name = "Recovery Code")]
+		[Display(Name = "복구 코드")]
 		public string RecoveryCode { get; set; } = "";
 	}
 }

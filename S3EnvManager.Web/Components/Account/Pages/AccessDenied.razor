@@ -1,5 +1,8 @@
 ﻿@page "/Account/AccessDenied"
 
-<PageTitle>Access denied</PageTitle>
+<PageTitle>접근 권한이 없습니다</PageTitle>
 
-<MudAlert Severity="Severity.Error">You do not have access to this resource.</MudAlert>
+<AuthCard Title="접근 권한이 없습니다">
+	<p class="section-note">이 화면을 볼 권한이 없습니다. 필요하면 관리자에게 역할 변경을 요청하세요.</p>
+	<MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/">대시보드로 이동</MudButton>
+</AuthCard>

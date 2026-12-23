@@ -8,28 +8,23 @@
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<ResetAuthenticator> Logger
 
-<PageTitle>Reset authenticator key</PageTitle>
+<PageTitle>인증 앱 초기화</PageTitle>
 
-<MudText Typo="Typo.h6" GutterBottom="true">Reset authenticator key</MudText>
-
+<PageHeader Title="인증 앱 초기화" />
 <StatusMessage />
 
-<MudAlert Severity="Severity.Warning" Variant="Variant.Text">
-	If you reset your authenticator key your authenticator app will not work until you reconfigure it.
+<MudAlert Severity="Severity.Warning" Class="mb-4">
+	초기화하면 지금 쓰는 인증 앱의 코드가 더 이상 통하지 않고, 새 키로 인증 앱을 다시 설정할 때까지 2단계
+	인증이 꺼집니다.
 </MudAlert>
-
-<MudText Typo="Typo.body2" Class="my-4">
-	This process disables 2FA until you verify your authenticator app.
-	If you do not complete your authenticator app configuration you may lose access to your account.
-</MudText>
 
 <form @formname="reset-authenticator" @onsubmit="OnSubmitAsync" method="post">
 	<AntiforgeryToken />
-
-	<MudStaticButton Variant="Variant.Filled"
-					  Color="Color.Primary"
-					  FullWidth="true"
-					  FormAction="FormAction.Submit">Reset authenticator key</MudStaticButton>
+	<div class="button-row">
+		<MudStaticButton Variant="Variant.Filled" Color="Color.Error"
+			FormAction="FormAction.Submit">인증 앱 초기화</MudStaticButton>
+		<MudButton Variant="Variant.Text" Href="Account/Manage/TwoFactorAuthentication">취소</MudButton>
+	</div>
 </form>
 
 @code {
@@ -53,8 +48,7 @@
 
 		RedirectManager.RedirectToWithStatus(
 			"Account/Manage/EnableAuthenticator",
-			"Your authenticator app key has been reset, you will need to configure your authenticator app " +
-			"using the new key.",
+			"인증 앱 키를 초기화했습니다. 새 키로 인증 앱을 다시 설정하세요.",
 			HttpContext);
 	}
 }

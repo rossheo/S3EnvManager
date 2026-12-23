@@ -9,45 +9,34 @@
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<DeletePersonalData> Logger
 
-<PageTitle>Delete Personal Data</PageTitle>
+<PageTitle>계정 삭제</PageTitle>
 
-<MudText Typo="Typo.h6" GutterBottom="true">Delete personal data</MudText>
-
+<PageHeader Title="계정 삭제" />
 <StatusMessage Message="@message" />
 
-<MudAlert Severity="Severity.Error" Variant="Variant.Text">
-	Deleting this data will permanently remove your account, and this cannot be recovered.
+<MudAlert Severity="Severity.Error" Class="mb-4">
+	계정과 데이터가 영구히 삭제되며 되돌릴 수 없습니다.
 </MudAlert>
 
 <EditForm Model="Input" FormName="delete-user" OnValidSubmit="OnValidSubmitAsync" method="post">
 	<DataAnnotationsValidator />
 
-	<MudGrid>
+	<div class="form-stack">
 		@if (requirePassword)
 		{
-			<MudItem md="12">
-				<MudStaticTextField For="@(() => Input.Password)"
-									@bind-Value="Input.Password"
-									InputType="InputType.Password"
-									Label="Password"
-									Placeholder="password"
-									HelperText="Please enter your new password."
-									UserAttributes="@(new()
-									{
-										{ "autocomplete", "current-password" },
-										{ "aria-required", "true" }
-									})" />
-			</MudItem>
+			<MudStaticTextField For="@(() => Input.Password)" @bind-Value="Input.Password"
+				Variant="Variant.Outlined" Label="비밀번호"
+				InputType="InputType.Password"
+				HelperText="본인 확인을 위해 현재 비밀번호를 입력하세요."
+				UserAttributes="@(new() { { "autocomplete", "current-password" },
+					{ "aria-required", "true" } })" />
 		}
-		<MudItem md="12">
-			<MudStaticButton Variant="Variant.Filled"
-							  Color="Color.Primary"
-							  FullWidth="true"
-							  FormAction="FormAction.Submit">
-				Delete data and close my account
-			</MudStaticButton>
-		</MudItem>
-	</MudGrid>
+		<div class="button-row">
+			<MudStaticButton Variant="Variant.Filled" Color="Color.Error"
+				FormAction="FormAction.Submit">데이터를 지우고 계정 삭제</MudStaticButton>
+			<MudButton Variant="Variant.Text" Href="Account/Manage/PersonalData">취소</MudButton>
+		</div>
+	</div>
 </EditForm>
 
 @code {
@@ -83,7 +72,7 @@
 
 		if (requirePassword && !await UserManager.CheckPasswordAsync(user, Input.Password))
 		{
-			message = "Error: Incorrect password.";
+			message = "Error: 비밀번호가 올바르지 않습니다.";
 			return;
 		}
 

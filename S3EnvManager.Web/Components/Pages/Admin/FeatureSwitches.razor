@@ -17,31 +17,30 @@
 
 <PageTitle>Feature 스위치</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Feature 스위치</MudText>
-<MudText Typo="Typo.body2" Class="mb-4">
-	특정 기능을 즉시 켜거나 끌 수 있는 스위치입니다. 재배포 없이 즉시 반영됩니다.
-</MudText>
+<PageHeader Title="Feature 스위치">
+	특정 기능을 켜거나 끄는 스위치입니다. 재배포 없이 즉시 반영됩니다.
+</PageHeader>
 
 @if (_switches is null)
 {
-	<MudProgressCircular Color="Color.Default" Indeterminate="true" />
+	<LoadingState />
 }
 else
 {
-	<MudTable Items="_switches" Hover="true" Elevation="0">
+	<MudTable Items="_switches" Hover="true" Elevation="0" Outlined="true">
 		<HeaderContent>
-			<MudTh>Key</MudTh>
+			<MudTh>스위치</MudTh>
 			<MudTh>활성화</MudTh>
-			<MudTh>Description</MudTh>
+			<MudTh>설명</MudTh>
 		</HeaderContent>
 		<RowTemplate>
-			<MudTd DataLabel="Key">@context.Key</MudTd>
+			<MudTd DataLabel="스위치">@context.Key</MudTd>
 			<MudTd DataLabel="활성화">
 				<MudSwitch T="bool" Value="@context.Enabled"
 					ValueChanged="@(enabled => SetEnabledAsync(context.Key, enabled))"
-					Color="Color.Primary" />
+					AriaLabel="@($"{context.Key} 활성화")" Color="Color.Primary" />
 			</MudTd>
-			<MudTd DataLabel="Description">@context.Description</MudTd>
+			<MudTd DataLabel="설명">@context.Description</MudTd>
 		</RowTemplate>
 	</MudTable>
 }

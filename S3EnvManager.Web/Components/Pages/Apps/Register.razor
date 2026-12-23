@@ -20,11 +20,13 @@
 
 <PageTitle>App 등록</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">App 등록</MudText>
+<PageHeader Title="App 등록" Breadcrumbs="_breadcrumbs">
+	등록하면 dev, staging, product 환경이 함께 만들어집니다.
+</PageHeader>
 
 @if (!_loaded)
 {
-	<MudProgressCircular Color="Color.Default" Indeterminate="true" />
+	<LoadingState />
 }
 else if (_bucket is null)
 {
@@ -35,13 +37,14 @@ else if (_bucket is null)
 }
 else
 {
-	<MudPaper Class="pa-4" MaxWidth="600px">
+	<MudPaper Class="section-card narrow" Elevation="0" Outlined="true">
 		<MudForm @ref="_form" Model="_model">
-			<MudTextField @bind-Value="_model.Name" Label="App 이름" Required="true"
+			<MudTextField @bind-Value="_model.Name" Variant="Variant.Outlined" Label="App 이름" Required="true"
 				RequiredError="App 이름을 입력하세요." Immediate="true"
 				Validation="@(new Func<string, string?>(AppNameValidator.Validate))"
 				HelperText="@AppNameHelperText" />
-			<MudTextField Value="@_bucket" Label="버킷 이름" ReadOnly="true" Disabled="true" Class="mt-4"
+			<MudTextField Value="@_bucket" Variant="Variant.Outlined"
+				Label="버킷 이름" ReadOnly="true" Disabled="true" Class="mt-4"
 				HelperText="주 저장소로 프로비저닝된 버킷입니다 - 모든 App이 이 버킷을 공유합니다." />
 
 			@if (_errorMessage is not null)
@@ -54,17 +57,21 @@ else
 					Disabled="_submitting">
 					@(_submitting ? "등록 중..." : "등록")
 				</MudButton>
-				<MudButton Variant="Variant.Text" OnClick="@(() => NavigationManager.NavigateTo("/apps"))">
-					취소
-				</MudButton>
+				<MudButton Variant="Variant.Text" Href="apps">취소</MudButton>
 			</MudStack>
 		</MudForm>
 	</MudPaper>
 }
 
 @code {
+	private static readonly BreadcrumbItem[] _breadcrumbs =
+	[
+		new("App 목록", href: "apps"),
+		new("App 등록", href: null, disabled: true),
+	];
+
 	private static readonly string AppNameHelperText =
-		"IAM 사용자 이름으로도 쓰인다 - 영문자, 숫자, + = , . @ _ - 만 사용 가능" +
+		"IAM 사용자 이름으로도 쓰입니다 - 영문자, 숫자, + = , . @ _ - 만 쓸 수 있습니다" +
 		$"(최대 {AppNameValidator.MaxLength}자).";
 
 	[CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }

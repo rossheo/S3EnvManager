@@ -53,5 +53,5 @@ internal sealed class IdentityRedirectManager(NavigationManager navigationManage
 	public void RedirectToInvalidUser(UserManager<ApplicationUser> userManager, HttpContext context)
 		=> RedirectToWithStatus(
 			"Account/InvalidUser",
-			$"Error: Unable to load user with ID '{userManager.GetUserId(context.User)}'.", context);
+			$"Error: 사용자(ID '{userManager.GetUserId(context.User)}')를 찾을 수 없습니다.", context);
 }

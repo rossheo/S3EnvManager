@@ -8,37 +8,32 @@
 @inject UserManager<ApplicationUser> UserManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Rename passkey</PageTitle>
+<PageTitle>패스키 이름 변경</PageTitle>
+
+<PageHeader Title="패스키 이름 변경">
+	@if (passkey?.Name is { } name)
+	{
+		<text>"@name" 패스키의 새 이름을 입력하세요.</text>
+	}
+	else
+	{
+		<text>나중에 구분할 수 있도록 패스키 이름을 입력하세요.</text>
+	}
+</PageHeader>
 
 <EditForm Model="Input" OnValidSubmit="Rename" FormName="rename-passkey" method="post">
 	<DataAnnotationsValidator />
 
-	@if (passkey?.Name is { } name)
-	{
-		<MudText Typo="Typo.h6" GutterBottom="true">Enter a new name for your "@name" passkey</MudText>
-	}
-	else
-	{
-		<MudText Typo="Typo.h6" GutterBottom="true">Enter a name for your passkey</MudText>
-	}
-
-	<ValidationSummary class="text-danger" role="alert" />
-
-	<MudGrid>
-		<MudItem md="12">
-			<MudStaticTextField For="@(() => Input.Name)"
-								@bind-Value="Input.Name"
-								Label="Passkey name"
-								Placeholder="My passkey"
-								UserAttributes="@(new() { { "aria-required", "true" } })" />
-		</MudItem>
-		<MudItem md="12">
-			<MudStaticButton Variant="Variant.Filled"
-							  Color="Color.Primary"
-							  FullWidth="true"
-							  FormAction="FormAction.Submit">Continue</MudStaticButton>
-		</MudItem>
-	</MudGrid>
+	<div class="form-stack">
+		<MudStaticTextField For="@(() => Input.Name)" @bind-Value="Input.Name"
+			Variant="Variant.Outlined" Label="패스키 이름"
+			Placeholder="예: 회사 노트북"
+			UserAttributes="@(new() { { "aria-required", "true" } })" />
+		<div>
+			<MudStaticButton Variant="Variant.Filled" Color="Color.Primary"
+				FormAction="FormAction.Submit">저장</MudStaticButton>
+		</div>
+	</div>
 </EditForm>
 
 @code {
@@ -74,7 +69,7 @@
 		{
 			RedirectManager.RedirectToWithStatus(
 				"Account/Manage/Passkeys",
-				"Error: The specified passkey ID had an invalid format.",
+				"Error: 패스키 ID 형식이 올바르지 않습니다.",
 				HttpContext);
 			return;
 		}
@@ -83,7 +78,7 @@
 		if (passkey is null)
 		{
 			RedirectManager.RedirectToWithStatus(
-				"Account/Manage/Passkeys", "Error: The specified passkey could not be found.", HttpContext);
+				"Account/Manage/Passkeys", "Error: 패스키를 찾을 수 없습니다.", HttpContext);
 			return;
 		}
 
@@ -103,18 +98,18 @@
 		if (!result.Succeeded)
 		{
 			RedirectManager.RedirectToWithStatus(
-				"Account/Manage/Passkeys", "Error: The passkey could not be updated.", HttpContext);
+				"Account/Manage/Passkeys", "Error: 패스키 이름을 저장하지 못했습니다.", HttpContext);
 			return;
 		}
 
 		RedirectManager.RedirectToWithStatus(
-			"Account/Manage/Passkeys", "Passkey updated successfully.", HttpContext);
+			"Account/Manage/Passkeys", "패스키 이름을 저장했습니다.", HttpContext);
 	}
 
 	private sealed class InputModel
 	{
-		[Required]
-		[StringLength(200, ErrorMessage = "Passkey names must be no longer than {1} characters.")]
+		[Required(ErrorMessage = "필수 항목입니다.")]
+		[StringLength(200, ErrorMessage = "패스키 이름은 {1}자 이하로 입력하세요.")]
 		public string Name { get; set; } = "";
 	}
 }

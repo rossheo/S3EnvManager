@@ -10,71 +10,47 @@
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Log in</PageTitle>
+<PageTitle>로그인</PageTitle>
 
-<MudText Typo="Typo.h3" GutterBottom="true">Log in</MudText>
+<AuthCard Title="로그인">
+	<StatusMessage Message="@errorMessage" />
+	<EditForm EditContext="editContext" method="post" OnSubmit="LoginUser" FormName="login">
+		<DataAnnotationsValidator />
 
-<MudGrid>
-	<MudItem md="6">
-		<StatusMessage Message="@errorMessage" />
-		<EditForm EditContext="editContext" method="post" OnSubmit="LoginUser" FormName="login">
-			<DataAnnotationsValidator />
+		<div class="form-stack">
+			<MudStaticTextField For="@(() => Input.Email)" @bind-Value="Input.Email"
+				Variant="Variant.Outlined" Label="이메일"
+				Placeholder="name@example.com"
+				UserAttributes="@(new() { { "autocomplete", "username webauthn" },
+					{ "aria-required", "true" } })" />
+			<MudStaticTextField For="@(() => Input.Password)" @bind-Value="Input.Password"
+				Variant="Variant.Outlined" Label="비밀번호"
+				InputType="InputType.Password"
+				UserAttributes="@(new() { { "autocomplete", "current-password" },
+					{ "aria-required", "true" } })" />
+			@* MudStaticCheckBox는 정적 화면에서 키보드로 누를 수 없어 브라우저 기본 체크박스를 쓴다. *@
+			<label class="check-row">
+				<InputCheckbox @bind-Value="Input.RememberMe" />
+				로그인 상태 유지
+			</label>
+			<MudStaticButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+				FormAction="FormAction.Submit">로그인</MudStaticButton>
+			<PasskeySubmit Operation="PasskeyOperation.Request" Name="Input.Passkey" EmailName="Input.Email"
+				class="mud-button-root mud-button mud-button-outlined
+					mud-button-outlined-primary mud-button-outlined-size-medium mud-width-full">
+				패스키로 로그인
+			</PasskeySubmit>
+		</div>
+	</EditForm>
 
-			<MudText GutterBottom="true" Typo="Typo.body1">Use a local account to log in.</MudText>
-
-			<MudGrid>
-				<MudItem md="12">
-					<MudStaticTextField For="@(() => Input.Email)" @bind-Value="Input.Email"
-						Label="Email" Placeholder="name@example.com"
-						UserAttributes="@(new()
-						{
-							{ "autocomplete", "username webauthn" },
-							{ "aria-required", "true" }
-						})" />
-				</MudItem>
-				<MudItem md="12">
-					<MudStaticTextField For="@(() => Input.Password)" @bind-Value="Input.Password"
-						Label="Password" InputType="InputType.Password" Placeholder="password"
-						UserAttributes="@(new()
-						{
-							{ "autocomplete", "current-password" },
-							{ "aria-required", "true" }
-						})" />
-				</MudItem>
-				<MudItem md="12">
-					<MudStaticCheckBox For="@(() => Input.RememberMe)"
-										@bind-Value="Input.RememberMe">Remember me</MudStaticCheckBox>
-				</MudItem>
-				<MudItem md="12">
-					<MudStaticButton Variant="Variant.Filled"
-									  Color="Color.Primary"
-									  FullWidth="true"
-									  FormAction="FormAction.Submit">Log in</MudStaticButton>
-				</MudItem>
-				<MudItem md="12">
-					<PasskeySubmit Operation="PasskeyOperation.Request"
-								   Name="Input.Passkey"
-								   EmailName="Input.Email"
-								   class="mud-button-root mud-button mud-button-text mud-button-text-primary
-										  mud-button-text-size-medium mud-ripple">
-						Log in with a passkey
-					</PasskeySubmit>
-				</MudItem>
-			</MudGrid>
-		</EditForm>
-
-		<MudGrid Class="mt-4">
-			<MudItem md="12">
-				@* IdentityNoOpEmailSender는 메일을 실제로 보내지 않아 비밀번호 찾기/확인 메일 재발송이
-				   동작하지 않으므로 링크를 두지 않는다. 페이지는 실제 발송기를 붙일 때를 위해 남겨둔다. *@
-				<MudLink Href="@(NavigationManager.GetUriWithQueryParameters(
-					"Account/Register",
-					new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))"
-					>Register as a new user</MudLink>
-			</MudItem>
-		</MudGrid>
-	</MudItem>
-</MudGrid>
+	<div class="auth-links">
+		@* IdentityNoOpEmailSender는 메일을 실제로 보내지 않아 비밀번호 찾기/확인 메일 재발송이
+		   동작하지 않으므로 링크를 두지 않는다. 페이지는 실제 발송기를 붙일 때를 위해 남겨둔다. *@
+		<MudLink Href="@(NavigationManager.GetUriWithQueryParameters(
+			"Account/Register",
+			new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">계정이 없나요? 회원가입</MudLink>
+	</div>
+</AuthCard>
 
 @code {
 	private string? errorMessage;
@@ -142,21 +118,21 @@
 		}
 		else
 		{
-			errorMessage = "Error: Invalid login attempt.";
+			errorMessage = "Error: 이메일 또는 비밀번호가 올바르지 않습니다.";
 		}
 	}
 
 	private sealed class InputModel
 	{
-		[Required]
-		[EmailAddress]
+		[Required(ErrorMessage = "필수 항목입니다.")]
+		[EmailAddress(ErrorMessage = "올바른 이메일 주소를 입력하세요.")]
 		public string Email { get; set; } = "";
 
-		[Required]
+		[Required(ErrorMessage = "필수 항목입니다.")]
 		[DataType(DataType.Password)]
 		public string Password { get; set; } = "";
 
-		[Display(Name = "Remember me?")]
+		[Display(Name = "로그인 상태 유지")]
 		public bool RememberMe { get; set; }
 
 		public PasskeyInputModel? Passkey { get; set; }

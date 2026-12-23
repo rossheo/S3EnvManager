@@ -15,7 +15,7 @@
 @inject IKmsKeyOperations Kms
 @inject IAuditLogger AuditLogger
 @inject TimeProvider TimeProvider
-@inject IJSRuntime JsRuntime
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <MudPopoverProvider />
@@ -24,43 +24,40 @@
 
 <PageTitle>데이터 키 로테이션</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-2">데이터 키 로테이션</MudText>
-<MudText Typo="Typo.body2" Class="mb-1">발급된 App 자격증명의 SecretKey를 암호화하는 데이터 키를 이 주기마다 새로 발급합니다.</MudText>
-<MudText Typo="Typo.body2" Class="mb-4">
-	이미 저장된 값은 즉시 재암호화하지 않고 각자 자기 세대로 계속 복호화됩니다 - 새로
-	발급/변경되는 값만 최신 세대를 씁니다.
-</MudText>
+<PageHeader Title="데이터 키 로테이션">
+	<p>발급된 App 자격증명의 SecretKey를 암호화하는 데이터 키를 정해진 주기마다 새로 발급합니다.</p>
+	<p>
+		이미 저장된 값은 즉시 재암호화하지 않고 각자 자기 세대로 계속 복호화됩니다 - 새로
+		발급/변경되는 값만 최신 세대를 씁니다.
+	</p>
+</PageHeader>
 
 @if (_currentDays is null)
 {
-	<MudProgressCircular Color="Color.Default" Indeterminate="true" />
+	<LoadingState />
 }
 else
 {
-	<MudPaper Class="pa-4 mb-4" MaxWidth="500px" Style="width: 100%;">
-		<MudNumericField @bind-Value="_editingDays" Label="로테이션 주기(일)" Min="1" Max="3650" Immediate="true" />
+	<MudPaper Class="section-card narrow" Elevation="0" Outlined="true">
+		<MudText Typo="Typo.h6" HtmlTag="h2" Class="section-title">로테이션 주기</MudText>
+		<MudNumericField @bind-Value="_editingDays" Label="로테이션 주기(일)" Min="1" Max="3650" Immediate="true"
+			Variant="Variant.Outlined" HideSpinButtons="true" HelperText="1일부터 3650일까지 지정할 수 있습니다." />
 		<MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync">
 			저장
 		</MudButton>
 	</MudPaper>
 
-	<MudPaper Class="pa-4" MaxWidth="500px" Style="width: 100%;">
-		<MudText Typo="Typo.subtitle1" Class="mb-2">현재 상태</MudText>
-		<MudStack Row="true" Justify="Justify.SpaceBetween" Class="py-1">
-			<MudText Typo="Typo.body2">발급된 데이터 키 세대 수</MudText>
-			<MudText Typo="Typo.body2" Style="font-weight: 500;">@_generationCount</MudText>
-		</MudStack>
-		<MudStack Row="true" Justify="Justify.SpaceBetween" Class="py-1">
-			<MudText Typo="Typo.body2">최신 세대 발급 시각</MudText>
-			<MudText Typo="Typo.body2" Style="font-weight: 500;">
-				@(_latestGenerationAt is null
-					? "-"
-					: _latestGenerationAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"))
-			</MudText>
-		</MudStack>
-		<MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Secondary"
-			OnClick="RotateNowAsync" Disabled="_rotating">
-			지금 로테이션
+	<MudPaper Class="section-card narrow" Elevation="0" Outlined="true">
+		<MudText Typo="Typo.h6" HtmlTag="h2" Class="section-title">현재 상태</MudText>
+		<dl class="detail-list">
+			<dt>발급된 데이터 키 세대 수</dt>
+			<dd>@_generationCount</dd>
+			<dt>최신 세대 발급 시각</dt>
+			<dd>@(_latestGenerationAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</dd>
+		</dl>
+		<MudButton Class="mt-4" Variant="Variant.Outlined" Color="Color.Primary"
+			StartIcon="@Icons.Material.Filled.Autorenew" OnClick="RotateNowAsync" Disabled="_rotating">
+			@(_rotating ? "로테이션 중..." : "지금 로테이션")
 		</MudButton>
 	</MudPaper>
 }
@@ -117,8 +114,10 @@ else
 
 	private async Task RotateNowAsync()
 	{
-		var confirmed = await JsRuntime.InvokeAsync<bool>(
-			"confirm", "지금 새 데이터 키 세대를 발급할까요? 이후 새로 발급/변경되는 값부터 이 세대를 씁니다.");
+		var confirmed = await DialogService.ConfirmAsync(
+			"데이터 키 로테이션",
+			"지금 새 데이터 키 세대를 발급할까요?\n이후 새로 발급/변경되는 값부터 이 세대를 씁니다.",
+			"발급");
 		if (!confirmed)
 		{
 			return;

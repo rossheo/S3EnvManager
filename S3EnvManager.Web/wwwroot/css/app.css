@@ -7,3 +7,496 @@
 .mud-nav-link.active .mud-icon-root {
 	color: var(--mud-palette-primary) !important;
 }
+
+:root {
+	color-scheme: light;
+	/* 위쪽 앱바와 아래쪽 저장 막대가 키보드로 옮긴 포커스를 가리지 않게 한다. */
+	scroll-padding: 80px 0 96px;
+}
+
+:root[data-theme=dark] {
+	color-scheme: dark;
+}
+
+/* ---- 키보드 포커스, 움직임 줄이기 ---- */
+
+:focus-visible {
+	outline: 3px solid var(--mud-palette-primary) !important;
+	outline-offset: 2px;
+}
+
+/* 입력 칸은 MudBlazor가 테두리/밑줄 색으로, 화면 제목은 FocusOnNavigate가 프로그램으로 옮긴 포커스다. */
+.mud-input-slot:focus-visible,
+h1:focus,
+#main-content:focus {
+	outline: none !important;
+}
+
+/* 체크박스와 스위치의 실제 input은 투명하므로 감싼 요소에 포커스를 표시한다. */
+.mud-checkbox:has(input:focus-visible),
+.mud-switch:has(input:focus-visible),
+.mud-radio:has(input:focus-visible) {
+	outline: 3px solid var(--mud-palette-primary);
+	outline-offset: 2px;
+	border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* ---- 공통 틀 ---- */
+
+.app-bar-bordered {
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.mud-drawer {
+	border-right: 1px solid var(--mud-palette-lines-default);
+}
+
+.mud-drawer .mud-drawer-content {
+	overflow-x: hidden;
+}
+
+.nav-menu .mud-nav-link {
+	box-sizing: border-box;
+	min-height: 44px;
+	margin: 2px 8px;
+	width: calc(100% - 16px);
+	border-radius: 8px;
+	white-space: normal;
+}
+
+.nav-menu .mud-nav-link.active:not(.mud-nav-link-disabled) {
+	background-color: var(--mud-palette-primary-hover);
+	font-weight: 600;
+}
+
+.nav-menu .mud-nav-group > .mud-nav-link {
+	color: var(--mud-palette-text-secondary);
+	font-weight: 600;
+}
+
+.nav-menu .mud-nav-link-text {
+	overflow-wrap: anywhere;
+}
+
+.nav-version {
+	margin-top: auto;
+	padding: 12px 20px;
+	color: var(--mud-palette-text-secondary);
+	font-size: 0.75rem;
+	overflow-wrap: anywhere;
+}
+
+.page-container {
+	padding: 28px 24px 48px;
+}
+
+.page-header {
+	margin-bottom: 24px;
+}
+
+.page-header-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.page-header-text {
+	flex: 1 1 320px;
+	min-width: 0;
+}
+
+.page-header h1 {
+	overflow-wrap: anywhere;
+}
+
+.page-header-description {
+	max-width: 72ch;
+	margin-top: 6px;
+	color: var(--mud-palette-text-secondary);
+	line-height: 1.6;
+}
+
+.page-header-description p + p {
+	margin-top: 4px;
+}
+
+.page-header-actions,
+.button-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.page-breadcrumbs.mud-breadcrumbs {
+	padding: 0 0 8px;
+}
+
+.page-breadcrumbs .mud-disabled,
+.page-breadcrumbs .mud-disabled > *,
+.page-breadcrumbs .mud-breadcrumb-separator > * {
+	color: var(--mud-palette-text-secondary) !important;
+}
+
+.section-card.mud-paper {
+	padding: 20px;
+	margin-bottom: 20px;
+}
+
+.section-title.mud-typography {
+	margin-bottom: 8px;
+}
+
+.section-note {
+	max-width: 72ch;
+	margin-bottom: 16px;
+	color: var(--mud-palette-text-secondary);
+	line-height: 1.6;
+}
+
+.narrow {
+	max-width: 640px;
+}
+
+.code-text {
+	font-family: Consolas, "SF Mono", Menlo, monospace;
+	overflow-wrap: anywhere;
+}
+
+.code-input .mud-input-slot.mud-input-root {
+	font-family: Consolas, "SF Mono", Menlo, monospace;
+}
+
+/* ---- 상태 표시 ---- */
+
+.loading-state {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 24px 4px;
+	color: var(--mud-palette-text-secondary);
+}
+
+.empty-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 48px 24px;
+	border: 1px dashed var(--mud-palette-lines-inputs);
+	border-radius: var(--mud-default-borderradius);
+	color: var(--mud-palette-text-secondary);
+	text-align: center;
+}
+
+.empty-state-title {
+	color: var(--mud-palette-text-primary);
+	font-size: 1rem;
+	font-weight: 600;
+}
+
+.empty-state-body .mud-button-root {
+	margin-top: 8px;
+}
+
+.status-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+}
+
+.status-label-success {
+	color: var(--mud-palette-success);
+}
+
+.status-label-error {
+	color: var(--mud-palette-error);
+}
+
+.status-label-warning {
+	color: var(--mud-palette-warning);
+}
+
+.status-label-info {
+	color: var(--mud-palette-info);
+}
+
+.status-label-normal {
+	color: var(--mud-palette-text-secondary);
+}
+
+.confirm-message {
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+	line-height: 1.6;
+}
+
+/* ---- 대시보드 ---- */
+
+.stat-card.mud-paper {
+	height: 100%;
+	padding: 20px;
+}
+
+.stat-card-label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--mud-palette-text-secondary);
+	font-weight: 600;
+}
+
+.stat-card-value {
+	margin: 8px 0 4px;
+	font-size: 2rem;
+	font-weight: 700;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+}
+
+.stat-card-note {
+	color: var(--mud-palette-text-secondary);
+	font-size: 0.8125rem;
+}
+
+.detail-list {
+	display: grid;
+	grid-template-columns: minmax(120px, max-content) 1fr;
+	gap: 12px 24px;
+	align-items: center;
+	margin: 0;
+}
+
+.detail-list dt {
+	color: var(--mud-palette-text-secondary);
+}
+
+.detail-list dd {
+	margin: 0;
+	min-width: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+/* ---- 표 ---- */
+
+.mud-table .mud-table-head .mud-table-cell {
+	color: var(--mud-palette-text-secondary);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.env-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.env-link-group {
+	display: inline-flex;
+	border: 1px solid var(--mud-palette-lines-inputs);
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.env-link-group a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 32px;
+	padding: 4px 12px;
+	color: var(--mud-palette-primary);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.env-link-group a + a {
+	border-left: 1px solid var(--mud-palette-lines-inputs);
+	color: var(--mud-palette-warning);
+}
+
+.env-link-group a:hover {
+	background-color: var(--mud-palette-action-default-hover);
+	text-decoration: underline;
+}
+
+.env-link-group a:focus-visible {
+	outline-offset: -3px;
+}
+
+/* 좁은 화면에서 MudTable은 행을 "머리글: 값" 카드로 쌓는다 - 머리글이 없는 동작 칸은 버튼만 둔다. */
+@media (max-width: 599.98px) {
+	.page-container {
+		padding: 20px 16px 40px;
+	}
+
+	.page-header-actions > .mud-button-root {
+		flex: 1 1 auto;
+	}
+
+	.mud-xs-table .mud-table-row {
+		border-bottom: 1px solid var(--mud-palette-lines-inputs);
+		padding: 8px 0;
+	}
+
+	.mud-xs-table .mud-table-cell {
+		border-bottom: none;
+		gap: 12px;
+		overflow-wrap: anywhere;
+	}
+
+	.detail-list {
+		grid-template-columns: 1fr;
+		gap: 4px;
+	}
+
+	.detail-list dd {
+		margin-bottom: 12px;
+	}
+}
+
+/* ---- 시크릿 편집 ---- */
+
+.edit-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 16px;
+}
+
+/* 키가 많아 표가 길어도 저장 버튼과 변경 건수가 항상 보이도록 화면 아래에 붙인다. */
+.save-bar {
+	position: sticky;
+	bottom: 0;
+	z-index: 2;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-top: 16px;
+	padding: 12px 20px;
+	border: 1px solid var(--mud-palette-lines-default);
+	border-radius: var(--mud-default-borderradius);
+	background-color: var(--mud-palette-surface);
+	box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+}
+
+/* ---- 계정 화면 ---- */
+
+.auth-card {
+	max-width: 440px;
+	margin: 24px auto;
+}
+
+.auth-card.mud-paper {
+	padding: 28px;
+}
+
+.auth-links {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-top: 20px;
+}
+
+.form-stack {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.check-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 32px;
+	cursor: pointer;
+}
+
+.check-row input {
+	width: 18px;
+	height: 18px;
+	accent-color: var(--mud-palette-primary);
+}
+
+.item-list {
+	margin: 0 0 20px;
+	padding: 0;
+	list-style: none;
+}
+
+.item-list > li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+	padding: 12px 0;
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.step-list {
+	margin: 16px 0;
+	padding-left: 24px;
+}
+
+.step-list > li {
+	margin-bottom: 20px;
+	line-height: 1.6;
+}
+
+.step-list > li > * + * {
+	margin-top: 12px;
+}
+
+.recovery-codes {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 8px;
+	margin: 16px 0;
+	padding: 0;
+	list-style: none;
+}
+
+.recovery-codes code {
+	display: block;
+	padding: 8px 12px;
+	border-radius: 6px;
+	background: var(--mud-palette-background-gray);
+	text-align: center;
+}
+
+.validation-errors ul {
+	margin: 0;
+	padding-left: 20px;
+	color: var(--mud-palette-error);
+}
+
+/* QR 인식기는 밝은 여백이 있어야 읽으므로 어두운 테마에서도 흰 바탕을 유지한다. */
+qr-code {
+	display: inline-block;
+	padding: 16px;
+	border-radius: 8px;
+	background: #fff;
+}
+
+#blazor-error-ui .dismiss {
+	min-width: 32px;
+	min-height: 32px;
+}

@@ -1,0 +1,11 @@
+@* 로그인하지 않은 상태에서 쓰는 화면(로그인, 가입, 2단계 인증 등)의 공용 틀. *@
+<MudPaper Class="auth-card" Elevation="0" Outlined="true">
+	<PageHeader Title="@Title">@Description</PageHeader>
+	@ChildContent
+</MudPaper>
+
+@code {
+	[Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+	[Parameter] public RenderFragment? Description { get; set; }
+	[Parameter] public RenderFragment? ChildContent { get; set; }
+}

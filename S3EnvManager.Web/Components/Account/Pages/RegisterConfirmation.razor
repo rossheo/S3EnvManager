@@ -10,28 +10,24 @@
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Register confirmation</PageTitle>
+<PageTitle>가입 확인</PageTitle>
 
-<h1>Register confirmation</h1>
+<AuthCard Title="가입 확인">
+	<StatusMessage Message="@statusMessage" />
 
-<StatusMessage Message="@statusMessage" />
-
-@if (emailConfirmationLink is not null)
-{
-	<p>
-		This app does not currently have a real email sender registered, see
-		<a class="mud-link mud-primary-text mud-link-underline-hover"
-		   href="https://aka.ms/aspaccountconf">these docs</a>
-		for how to configure a real email sender.
-		Normally this would be emailed:
-		<a class="mud-link mud-primary-text mud-link-underline-hover"
-		   href="@emailConfirmationLink">Click here to confirm your account</a>
-	</p>
-}
-else
-{
-	<p role="alert">Please check your email to confirm your account.</p>
-}
+	@if (emailConfirmationLink is not null)
+	{
+		<p class="section-note">
+			이 서버에는 메일 발송기가 연결되어 있지 않아 확인 링크를 화면에 바로 보여줍니다.
+		</p>
+		<a class="mud-link mud-primary-text mud-link-underline-always"
+			href="@emailConfirmationLink">계정 확인하기</a>
+	}
+	else if (statusMessage is null)
+	{
+		<p>확인 메일을 보냈습니다. 메일의 링크를 눌러 가입을 마치세요.</p>
+	}
+</AuthCard>
 
 @code {
 	private string? emailConfirmationLink;
@@ -58,7 +54,7 @@ else
 		if (user is null)
 		{
 			HttpContext.Response.StatusCode = StatusCodes.Status404NotFound;
-			statusMessage = "Error finding user for unspecified email";
+			statusMessage = "Error: 사용자를 찾을 수 없습니다.";
 		}
 		else if (EmailSender is IdentityNoOpEmailSender)
 		{

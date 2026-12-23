@@ -7,7 +7,7 @@
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<GenerateRecoveryCodes> Logger
 
-<PageTitle>Generate two-factor authentication (2FA) recovery codes</PageTitle>
+<PageTitle>복구 코드 새로 만들기</PageTitle>
 
 @if (recoveryCodes is not null)
 {
@@ -15,28 +15,19 @@
 }
 else
 {
-	<h3>Generate two-factor authentication (2FA) recovery codes</h3>
-	<div class="alert alert-warning" role="alert">
-		<p>
-			<span class="glyphicon glyphicon-warning-sign"></span>
-			<strong>Put these codes in a safe place.</strong>
-		</p>
-		<p>
-			If you lose your device and don't have the recovery codes you will lose access to your account.
-		</p>
-		<p>
-			Generating new recovery codes does not change the keys used in authenticator apps. If you wish
-			to change the key
-			used in an authenticator app you should
-			<a href="Account/Manage/ResetAuthenticator">reset your authenticator keys.</a>
-		</p>
-	</div>
-	<div>
-		<form @formname="generate-recovery-codes" @onsubmit="OnSubmitAsync" method="post">
-			<AntiforgeryToken />
-			<button class="btn btn-danger" type="submit">Generate Recovery Codes</button>
-		</form>
-	</div>
+	<PageHeader Title="복구 코드 새로 만들기" />
+	<MudAlert Severity="Severity.Warning" Class="mb-4">
+		새로 만들면 이전 복구 코드는 모두 쓸 수 없게 됩니다. 인증 앱에 등록된 키는 바뀌지 않으므로, 키까지 바꾸려면
+		<MudLink Href="Account/Manage/ResetAuthenticator">인증 앱을 초기화</MudLink>하세요.
+	</MudAlert>
+	<form @formname="generate-recovery-codes" @onsubmit="OnSubmitAsync" method="post">
+		<AntiforgeryToken />
+		<div class="button-row">
+			<MudStaticButton Variant="Variant.Filled" Color="Color.Primary"
+				FormAction="FormAction.Submit">복구 코드 만들기</MudStaticButton>
+			<MudButton Variant="Variant.Text" Href="Account/Manage/TwoFactorAuthentication">취소</MudButton>
+		</div>
+	</form>
 }
 
 @code {
@@ -74,7 +65,7 @@ else
 
 		var userId = await UserManager.GetUserIdAsync(user);
 		recoveryCodes = await UserManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
-		message = "You have generated new recovery codes.";
+		message = "새 복구 코드를 만들었습니다.";
 
 		Logger.LogInformation("User with ID '{UserId}' has generated new 2FA recovery codes.", userId);
 	}

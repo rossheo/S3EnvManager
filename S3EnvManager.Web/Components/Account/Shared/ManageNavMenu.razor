@@ -3,27 +3,27 @@
 
 @inject SignInManager<ApplicationUser> SignInManager
 
-<MudNavMenu>
+<MudNavMenu Class="nav-menu" aria-label="계정 설정">
 	<MudNavLink Href="Account/Manage"
 				Match="NavLinkMatch.All"
-				Icon="@Icons.Material.Filled.Person">Profile</MudNavLink>
+				Icon="@Icons.Material.Filled.Person">프로필</MudNavLink>
 	@* 이메일 변경은 확인 메일 링크로만 완료되는데 메일 발송기가 NoOp이라 끝낼 수 없다 - 실제
 	   발송기를 붙이기 전까지 메뉴에서 뺀다(Login.razor의 비밀번호 찾기 링크와 같은 이유). *@
-	<MudNavLink Href="Account/Manage/ChangePassword" Icon="@Icons.Material.Filled.Lock">Password</MudNavLink>
+	<MudNavLink Href="Account/Manage/ChangePassword" Icon="@Icons.Material.Filled.Lock">비밀번호</MudNavLink>
 	@if (hasExternalLogins)
 	{
 		<MudNavLink Href="Account/Manage/ExternalLogins"
-					Icon="@Icons.Material.Filled.PhoneLocked">External logins</MudNavLink>
+					Icon="@Icons.Material.Filled.PhoneLocked">외부 로그인</MudNavLink>
 	}
 	<MudNavLink Href="Account/Manage/TwoFactorAuthentication"
-				Icon="@Icons.Material.Filled.LockClock">Two-factor authentication</MudNavLink>
-	<MudNavLink Href="Account/Manage/Passkeys" Icon="@Icons.Material.Filled.Password">Passkeys</MudNavLink>
+				Icon="@Icons.Material.Filled.LockClock">2단계 인증</MudNavLink>
+	<MudNavLink Href="Account/Manage/Passkeys" Icon="@Icons.Material.Filled.Password">패스키</MudNavLink>
 	<AuthorizeView Roles="@($"{IdentityRoleNames.Administrator},{IdentityRoleNames.Member}")">
 		<MudNavLink Href="Account/Manage/Notifications"
-					Icon="@Icons.Material.Filled.Notifications">Notifications</MudNavLink>
+					Icon="@Icons.Material.Filled.Notifications">알림</MudNavLink>
 	</AuthorizeView>
 	<MudNavLink Href="Account/Manage/PersonalData"
-				Icon="@Icons.Material.Filled.PersonRemove">Personal data</MudNavLink>
+				Icon="@Icons.Material.Filled.PersonRemove">개인 데이터</MudNavLink>
 </MudNavMenu>
 
 @code {

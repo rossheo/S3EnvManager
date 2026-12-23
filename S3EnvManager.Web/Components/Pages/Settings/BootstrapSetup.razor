@@ -19,30 +19,31 @@
 @inject IBootstrapAppIdentityProvisioner AppIdentityProvisioner
 @inject IJSRuntime JsRuntime
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 
 <MudPopoverProvider />
+<MudDialogProvider />
 <MudSnackbarProvider />
 
 <PageTitle>자동 프로비저닝</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-2">자동 프로비저닝</MudText>
-<MudText Typo="Typo.body1" Class="mb-1">
-	S3EnvManager-admin AWS 자격증명 하나만 준비하면, 나머지는 아래 "자동 프로비저닝 실행"
-	버튼 하나로 구성됩니다 - AWS 콘솔을 오갈 필요가 없습니다(무엇이 구성되는지는 아래 각
-	단계에 나와 있습니다).
-</MudText>
-<MudText Typo="Typo.body1" Class="mb-1">
-	자격증명 자체는 S3EnvManager가 스스로 발급할 수 없어(닭-달걀 문제) 최초 1회만 수동으로
-	준비해야 합니다.
-</MudText>
-<MudText Typo="Typo.body1" Class="mb-4">
-	각 단계는 재실행해도 안전합니다 - 이미 구성된 항목은 건드리지 않고 건너뛰며, 실패한 뒤
-	다시 눌러도 그 지점부터 이어집니다.
-</MudText>
+<PageHeader Title="자동 프로비저닝">
+	<p>
+		S3EnvManager-admin AWS 자격증명 하나만 준비하면, 나머지는 아래 "자동 프로비저닝 실행"
+		버튼 하나로 구성됩니다 - AWS 콘솔을 오갈 필요가 없습니다. 자격증명 자체는 S3EnvManager가
+		스스로 발급할 수 없어 최초 1회만 직접 준비해야 합니다.
+	</p>
+	<p>
+		각 단계는 재실행해도 안전합니다 - 이미 구성된 항목은 건드리지 않고 건너뛰며, 실패한 뒤
+		다시 눌러도 그 지점부터 이어집니다.
+	</p>
+</PageHeader>
 
-<MudPaper Class="pa-4 mb-4" MaxWidth="700px">
-	<MudText Typo="Typo.subtitle1" Class="mb-1">1단계 - S3EnvManager-admin 정책/자격증명(유일한 수동 단계)</MudText>
-	<MudText Typo="Typo.body2" Class="mb-2">
+<MudPaper Class="section-card" Elevation="0" Outlined="true">
+	<MudText Typo="Typo.h6" HtmlTag="h2" Class="section-title">
+		1단계 - S3EnvManager-admin 정책/자격증명(유일한 수동 단계)
+	</MudText>
+	<MudText Typo="Typo.body2" Class="section-note">
 		정책이 접근을 허용할 버킷 패턴을 지정하세요(자동 생성될 버킷 이름은 아래 2단계에서
 		따로 입력합니다). AWS IAM 콘솔에서 사용자를 하나 만들고(예: s3envmanager-admin) 아래
 		정책 JSON을 그대로 붙인 Access Key를 발급해 입력하세요. 이 정책은 CMK가 아직 없어도
@@ -60,6 +61,7 @@
 		<MudButton Size="Size.Small"
 			Variant="Variant.Outlined"
 			StartIcon="@Icons.Material.Filled.ContentCopy"
+			aria-label="정책 JSON 복사"
 			OnClick="CopyPolicyAsync">
 			복사
 		</MudButton>
@@ -68,35 +70,40 @@
 		ReadOnly="true"
 		Lines="20"
 		Variant="Variant.Outlined"
-		Style="font-family: monospace;" />
+		Class="code-input"
+		aria-label="정책 JSON" />
 
-	<MudStack Row="true" Spacing="2" Class="mt-4">
-		<MudTextField @bind-Value="_accessKeyId" Label="AWS Access Key ID" Immediate="true"
-			Style="flex: 1;" />
-		<MudTextField @bind-Value="_secretAccessKey"
-			Label="AWS Secret Access Key"
-			InputType="InputType.Password"
-			Immediate="true"
-			Style="flex: 1;" />
-	</MudStack>
-	<MudStack Row="true" Spacing="2" Class="mt-2">
-		<MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
+	<MudGrid Class="mt-2">
+		<MudItem xs="12" sm="6">
+			<MudTextField @bind-Value="_accessKeyId" Label="AWS Access Key ID" Immediate="true"
+				autocomplete="off" />
+		</MudItem>
+		<MudItem xs="12" sm="6">
+			<MudTextField @bind-Value="_secretAccessKey"
+				Label="AWS Secret Access Key"
+				InputType="InputType.Password"
+				Immediate="true"
+				autocomplete="off" />
+		</MudItem>
+	</MudGrid>
+	<div class="button-row mt-4">
+		<MudButton Variant="Variant.Filled" Color="Color.Primary"
 			OnClick="SaveCredentialAsync" Disabled="_savingCredential">
 			@(_savingCredential ? "저장 중..." : "저장")
 		</MudButton>
-		<MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
-			OnClick="ClearCredentialAsync">
+		<MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="ClearCredentialAsync"
+			Disabled="!AdminCredentialOverride.IsSet">
 			초기화
 		</MudButton>
-		<MudText Typo="Typo.caption" Class="align-self-center">
-			현재 상태: @(AdminCredentialOverride.IsSet ? "저장된 값 적용 중" : "설정되지 않음")
-		</MudText>
-	</MudStack>
+		<StatusLabel Severity="@(AdminCredentialOverride.IsSet ? Severity.Success : Severity.Warning)">
+			@(AdminCredentialOverride.IsSet ? "저장된 값 적용 중" : "설정되지 않음")
+		</StatusLabel>
+	</div>
 </MudPaper>
 
-<MudPaper Class="pa-4 mb-4" MaxWidth="700px">
-	<MudText Typo="Typo.subtitle1" Class="mb-1">2단계 - 리전/버킷</MudText>
-	<MudText Typo="Typo.body2" Class="mb-2">
+<MudPaper Class="section-card" Elevation="0" Outlined="true">
+	<MudText Typo="Typo.h6" HtmlTag="h2" Class="section-title">2단계 - 리전/버킷</MudText>
+	<MudText Typo="Typo.body2" Class="section-note">
 		자동 프로비저닝이 생성/확인할 리전과 실제 버킷 이름입니다(위 1단계의 패턴과 별개로,
 		실제로 만들 버킷 하나를 구체적으로 지정합니다 - 그 패턴에 맞는 이름이어야 정책이
 		허용합니다). 이 리전/버킷이 곧 주 저장소 설정이 됩니다 - 별도 화면에서 따로 관리하지
@@ -116,8 +123,8 @@
 	<MudCheckBox @bind-Value="_createBucketIfMissing" Label="버킷이 없으면 자동 생성" Class="mb-2" />
 </MudPaper>
 
-<MudPaper Class="pa-4 mb-4" MaxWidth="700px">
-	<MudText Typo="Typo.subtitle1" Class="mb-2">3단계 - 자동 프로비저닝 실행</MudText>
+<MudPaper Class="section-card" Elevation="0" Outlined="true">
+	<MudText Typo="Typo.h6" HtmlTag="h2" Class="section-title">3단계 - 자동 프로비저닝 실행</MudText>
 	<MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="RunProvisioningAsync"
 		Disabled="_running || !AdminCredentialOverride.IsSet || string.IsNullOrWhiteSpace(_bucket)">
 		@(_running ? "실행 중..." : "자동 프로비저닝 실행")
@@ -129,7 +136,7 @@
 
 	@if (_report is not null)
 	{
-		<MudTable Items="_report.Steps" Hover="true" Elevation="0" Dense="true" Class="mt-4">
+		<MudTable Items="_report.Steps" Hover="true" Elevation="0" Outlined="true" Dense="true" Class="mt-4">
 			<HeaderContent>
 				<MudTh>단계</MudTh>
 				<MudTh>결과</MudTh>
@@ -138,9 +145,9 @@
 			<RowTemplate>
 				<MudTd DataLabel="단계">@context.Name</MudTd>
 				<MudTd DataLabel="결과">
-					<MudChip T="string"
-						Size="Size.Small"
-						Color="@StepColor(context.Status)">@StepLabel(context.Status)</MudChip>
+					<StatusLabel Severity="@StepSeverity(context.Status)">
+						@StepLabel(context.Status)
+					</StatusLabel>
 				</MudTd>
 				<MudTd DataLabel="상세">@context.Detail</MudTd>
 			</RowTemplate>
@@ -171,10 +178,11 @@
 				@foreach (var keyId in _conflictingAccessKeyIds)
 				{
 					<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1">
-						<MudText Typo="Typo.body2" Style="font-family: monospace;">@keyId</MudText>
+						<MudText Typo="Typo.body2" Class="code-text">@keyId</MudText>
 						<MudButton Size="Size.Small"
 							Variant="Variant.Outlined"
 							Color="Color.Error"
+							aria-label="@($"{keyId} 삭제")"
 							OnClick="@(() => DeleteConflictingKeyAsync(keyId))">
 							이 키 삭제
 						</MudButton>
@@ -313,6 +321,15 @@
 
 	private async Task ClearCredentialAsync()
 	{
+		var confirmed = await DialogService.ConfirmAsync(
+			"admin 자격증명 초기화",
+			"저장된 admin 자격증명을 지울까요?\n다시 저장할 때까지 시크릿 저장, App 등록 등 AWS를 쓰는 기능이 동작하지 않을 수 있습니다.",
+			"초기화", destructive: true);
+		if (!confirmed)
+		{
+			return;
+		}
+
 		await AwsBootstrapCredentialStore.ClearAsync(CmkRole.Admin);
 		AdminCredentialOverride.Clear();
 
@@ -355,18 +372,27 @@
 
 	private async Task DeleteConflictingKeyAsync(string accessKeyId)
 	{
+		var confirmed = await DialogService.ConfirmAsync(
+			"Access Key 삭제",
+			$"AWS에서 Access Key '{accessKeyId}'을(를) 삭제할까요?\n이 키를 쓰는 곳은 즉시 동작을 멈추며, 되돌릴 수 없습니다.",
+			"삭제", destructive: true);
+		if (!confirmed)
+		{
+			return;
+		}
+
 		await AppIdentityProvisioner.DeleteAccessKeyAsync(accessKeyId);
 		Snackbar.Add($"{accessKeyId} 삭제했습니다 - 다시 실행해 보세요.", Severity.Success);
 		_conflictingAccessKeyIds = await AppIdentityProvisioner.ListAccessKeyIdsAsync();
 	}
 
-	private static Color StepColor(ProvisioningStepStatus status) => status switch
+	private static Severity StepSeverity(ProvisioningStepStatus status) => status switch
 	{
-		ProvisioningStepStatus.Done => Color.Success,
-		ProvisioningStepStatus.AlreadyProvisioned => Color.Default,
-		ProvisioningStepStatus.Failed => Color.Error,
-		ProvisioningStepStatus.SkippedDueToEarlierFailure => Color.Warning,
-		_ => Color.Default,
+		ProvisioningStepStatus.Done => Severity.Success,
+		ProvisioningStepStatus.AlreadyProvisioned => Severity.Normal,
+		ProvisioningStepStatus.Failed => Severity.Error,
+		ProvisioningStepStatus.SkippedDueToEarlierFailure => Severity.Warning,
+		_ => Severity.Normal,
 	};
 
 	private static string StepLabel(ProvisioningStepStatus status) => status switch

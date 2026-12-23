@@ -1,12 +1,13 @@
 @page "/not-found"
 @layout Layout.MainLayout
 @* UseStatusCodePagesWithReExecute("/not-found")가 재실행하는 경로 - 404가 로그인 리다이렉트로
-   바뀌면 존재하지 않는 URL이 로그인 화면으로 보인다. *@
+	바뀌면 존재하지 않는 URL이 로그인 화면으로 보인다. *@
 @attribute [AllowAnonymous]
 
-<PageTitle>Not Found</PageTitle>
+<PageTitle>페이지를 찾을 수 없습니다</PageTitle>
 
-<MudText Typo="Typo.h3" GutterBottom="true">404 - Page Not Found</MudText>
-<MudText Class="mb-8">Sorry, the content you are looking for does not exist.</MudText>
+<PageHeader Title="페이지를 찾을 수 없습니다">
+	주소가 잘못되었거나 페이지가 삭제되었습니다. (404)
+</PageHeader>
 
-<MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/">Go to Home</MudButton>
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/">대시보드로 이동</MudButton>

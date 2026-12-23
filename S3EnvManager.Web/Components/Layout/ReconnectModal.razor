@@ -1,15 +1,16 @@
 <script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
 
-<dialog id="components-reconnect-modal" data-nosnippet>
+<dialog id="components-reconnect-modal" aria-labelledby="components-reconnect-title"
+	data-nosnippet>
 	<div class="components-reconnect-backdrop">
 		<section class="components-reconnect-surface" aria-live="assertive" aria-atomic="true">
 			<header class="components-reconnect-header">
 				<span class="components-reconnect-status-dot" aria-hidden="true"></span>
-				<h2>Connection Interrupted</h2>
+				<h2 id="components-reconnect-title">서버와의 연결이 끊겼습니다</h2>
 			</header>
 
 			<p class="components-reconnect-supporting">
-				Your current session is still open. We'll keep trying to restore it.
+				작업하던 화면은 그대로 유지됩니다. 연결을 다시 시도하고 있습니다.
 			</p>
 
 			<div class="components-rejoin-loader components-reconnect-first-attempt-visible
@@ -21,34 +22,34 @@
 			</div>
 
 			<p class="components-reconnect-first-attempt-visible components-reconnect-message">
-				Rejoining the server...
+				다시 연결하는 중입니다...
 			</p>
 			<p class="components-reconnect-repeated-attempt-visible components-reconnect-message">
-				Rejoin failed. Trying again in <span id="components-seconds-to-next-attempt"></span>s.
+				연결하지 못했습니다. <span id="components-seconds-to-next-attempt"></span>초 뒤에 다시 시도합니다.
 			</p>
 			<p class="components-reconnect-failed-visible components-reconnect-message
 					 components-reconnect-danger">
-				Failed to rejoin. Retry now or reload the page.
+				다시 연결하지 못했습니다. 다시 시도하거나 페이지를 새로고침하세요.
 			</p>
 
 			<p class="components-pause-visible components-reconnect-message">
-				The session has been paused by the server.
+				서버가 세션을 일시 중지했습니다.
 			</p>
 			<p class="components-resume-failed-visible components-reconnect-message
 					 components-reconnect-danger">
-				Failed to resume the session. Retry now or reload the page.
+				세션을 이어가지 못했습니다. 다시 시도하거나 페이지를 새로고침하세요.
 			</p>
 
 			<div class="components-reconnect-actions">
 				<button id="components-reconnect-button"
 						class="components-reconnect-failed-visible"
 						type="button">
-					Retry
+					다시 시도
 				</button>
 				<button id="components-resume-button"
 						class="components-pause-visible components-resume-failed-visible"
 						type="button">
-					Resume
+					이어서 하기
 				</button>
 			</div>
 		</section>

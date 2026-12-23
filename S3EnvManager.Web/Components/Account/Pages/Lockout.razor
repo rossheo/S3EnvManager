@@ -1,8 +1,9 @@
 ﻿@page "/Account/Lockout"
 
-<PageTitle>Locked out</PageTitle>
+<PageTitle>계정이 잠겼습니다</PageTitle>
 
-<header>
-	<h1 class="text-danger">Locked out</h1>
-	<p class="text-danger" role="alert">This account has been locked out, please try again later.</p>
-</header>
+<AuthCard Title="계정이 잠겼습니다">
+	<MudAlert Severity="Severity.Error">
+		이 계정은 잠겨 있습니다. 잠시 뒤 다시 시도하거나 관리자에게 문의하세요.
+	</MudAlert>
+</AuthCard>

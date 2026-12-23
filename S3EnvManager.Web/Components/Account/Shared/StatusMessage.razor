@@ -1,11 +1,18 @@
-﻿@if (!string.IsNullOrEmpty(DisplayMessage))
+﻿@* "Error:"로 시작하는 메시지는 오류라는 내부 표시다 - 화면에는 떼고 보여준다. *@
+@if (!string.IsNullOrEmpty(DisplayMessage))
 {
-	var severity = DisplayMessage.StartsWith("Error") ? Severity.Error : Severity.Success;
+	var isError = DisplayMessage.StartsWith(ErrorPrefix, StringComparison.Ordinal);
 
-	<MudAlert Variant="Variant.Outlined" Severity="@severity">@DisplayMessage</MudAlert>
+	<div role="@(isError ? "alert" : "status")" class="mb-4">
+		<MudAlert Severity="@(isError ? Severity.Error : Severity.Success)">
+			@(isError ? DisplayMessage[ErrorPrefix.Length..].TrimStart() : DisplayMessage)
+		</MudAlert>
+	</div>
 }
 
 @code {
+	private const string ErrorPrefix = "Error:";
+
 	private string? messageFromCookie;
 
 	[Parameter]

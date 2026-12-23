@@ -1,0 +1,8 @@
+<div class="loading-state" role="status">
+	<MudProgressCircular Color="Color.Primary" Size="Size.Small" Indeterminate="true" aria-hidden="true" />
+	<span>@Text</span>
+</div>
+
+@code {
+	[Parameter] public string Text { get; set; } = "불러오는 중입니다...";
+}

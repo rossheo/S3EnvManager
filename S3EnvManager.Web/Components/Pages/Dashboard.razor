@@ -22,14 +22,14 @@
 
 <AuthorizeView>
 	<Authorized>
-		<MudText Typo="Typo.h4" Class="mb-4">대시보드</MudText>
+		<PageHeader Title="대시보드" />
 	</Authorized>
 	<NotAuthorized>
-		<MudText Typo="Typo.h3" GutterBottom="true">S3EnvManager</MudText>
-		<MudText Class="mb-4">App의 시크릿을 S3 + KMS 기반으로 안전하게 관리합니다.</MudText>
-		<MudAlert Severity="Severity.Info">
-			로그인하면 등록된 App, 버킷 상태 등 대시보드 정보를 볼 수 있습니다.
-		</MudAlert>
+		<PageHeader Title="S3EnvManager">App의 시크릿을 S3와 KMS 기반으로 안전하게 관리합니다.</PageHeader>
+		<EmptyState Title="로그인이 필요합니다" Icon="@Icons.Material.Outlined.Lock">
+			<p>로그인하면 등록된 App과 버킷 상태를 볼 수 있습니다.</p>
+			<MudButton Variant="Variant.Filled" Color="Color.Primary" Href="Account/Login">로그인</MudButton>
+		</EmptyState>
 	</NotAuthorized>
 </AuthorizeView>
 
@@ -52,30 +52,39 @@
 
 			<MudGrid Class="mb-4">
 				<MudItem xs="12" sm="4">
-					<MudPaper Class="pa-4" Elevation="0" Outlined="true">
-						<MudText Typo="Typo.subtitle2">등록된 App</MudText>
-						<MudText Typo="Typo.h4">@_appCount</MudText>
-						<MudText Typo="Typo.caption">환경 @(_envCount)개</MudText>
+					<MudPaper Class="stat-card" Elevation="0" Outlined="true">
+						<div class="stat-card-label">
+							<MudIcon Icon="@Icons.Material.Outlined.Apps" Size="Size.Small" />
+							<MudLink Href="apps" Color="Color.Inherit">등록된 App</MudLink>
+						</div>
+						<div class="stat-card-value">@_appCount</div>
+						<div class="stat-card-note">환경 @(_envCount)개</div>
 					</MudPaper>
 				</MudItem>
 				<AuthorizeView Roles="@IdentityRoleNames.Administrator" Context="adminStatContext">
 					<Authorized>
 						<MudItem xs="12" sm="4">
-							<MudPaper Class="pa-4" Elevation="0" Outlined="true">
-								<MudText Typo="Typo.subtitle2">버킷 상태</MudText>
-								<MudText Typo="Typo.h4">@_healthyBucketCount / @_bucketCount</MudText>
-								<MudText Typo="Typo.caption">
+							<MudPaper Class="stat-card" Elevation="0" Outlined="true">
+								<div class="stat-card-label">
+									<MudIcon Icon="@Icons.Material.Outlined.CloudQueue" Size="Size.Small" />
+									<MudLink Href="bucket-status" Color="Color.Inherit">버킷 상태</MudLink>
+								</div>
+								<div class="stat-card-value">@_healthyBucketCount / @_bucketCount</div>
+								<div class="stat-card-note">
 									정상 / 전체 (버저닝·PAB·Object Ownership·Lifecycle 기준)
-								</MudText>
+								</div>
 							</MudPaper>
 						</MudItem>
 						<MudItem xs="12" sm="4">
-							<MudPaper Class="pa-4" Elevation="0" Outlined="true">
-								<MudText Typo="Typo.subtitle2">사용자</MudText>
-								<MudText Typo="Typo.h4">@_userCount</MudText>
-								<MudText Typo="Typo.caption">
+							<MudPaper Class="stat-card" Elevation="0" Outlined="true">
+								<div class="stat-card-label">
+									<MudIcon Icon="@Icons.Material.Outlined.People" Size="Size.Small" />
+									<MudLink Href="admin/users" Color="Color.Inherit">사용자</MudLink>
+								</div>
+								<div class="stat-card-value">@_userCount</div>
+								<div class="stat-card-note">
 									관리자 @_administratorCount · 멤버 @_memberCount · 게스트 @_guestCount
-								</MudText>
+								</div>
 							</MudPaper>
 						</MudItem>
 					</Authorized>
@@ -84,14 +93,18 @@
 
 			<AuthorizeView Roles="@IdentityRoleNames.Administrator" Context="adminLogContext">
 				<Authorized>
-					<MudText Typo="Typo.h6" Class="mb-2">최근 활동</MudText>
+					<div class="page-header-row mt-8 mb-2">
+						<MudText Typo="Typo.h6" HtmlTag="h2">최근 활동</MudText>
+						<MudLink Href="admin/audit-log">감사 로그 전체 보기</MudLink>
+					</div>
 					@if (_recentAuditLogs.Count == 0)
 					{
 						<MudText Typo="Typo.body2">아직 기록된 이벤트가 없습니다.</MudText>
 					}
 					else
 					{
-						<MudTable Items="_recentAuditLogs" Hover="true" Elevation="0" Dense="true"
+						<MudTable Items="_recentAuditLogs" Hover="true" Elevation="0"
+							Outlined="true" Dense="true"
 							Context="logRow">
 							<HeaderContent>
 								<MudTh>발생 시각</MudTh>
@@ -102,7 +115,9 @@
 								<MudTd DataLabel="발생 시각">
 									@logRow.OccurredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
 								</MudTd>
-								<MudTd DataLabel="이벤트">@logRow.EventType</MudTd>
+								<MudTd DataLabel="이벤트">
+									@AuditEventLabels.Get(logRow.EventType)
+								</MudTd>
 								<MudTd DataLabel="행위자">@(logRow.ActorEmail ?? "(시스템)")</MudTd>
 							</RowTemplate>
 						</MudTable>
@@ -112,13 +127,16 @@
 		}
 		else
 		{
-			<MudProgressCircular Color="Color.Default" Indeterminate="true" />
+			<LoadingState />
 		}
 	</Authorized>
 	<NotAuthorized>
-		<MudAlert Severity="Severity.Info">
-			아직 시크릿 관리 권한이 없습니다. 관리자가 역할을 배정하면 App/버킷 정보가 여기에 표시됩니다.
-		</MudAlert>
+		@if (context.User.Identity?.IsAuthenticated == true)
+		{
+			<MudAlert Severity="Severity.Info">
+				아직 시크릿 관리 권한이 없습니다. 관리자가 역할을 배정하면 App/버킷 정보가 여기에 표시됩니다.
+			</MudAlert>
+		}
 	</NotAuthorized>
 </AuthorizeView>
 

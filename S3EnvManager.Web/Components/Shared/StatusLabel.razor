@@ -1,0 +1,21 @@
+@* 색만으로 상태를 구분하지 않도록 아이콘과 글자를 함께 보여준다. *@
+<span class="status-label status-label-@CssSuffix">
+	<MudIcon Icon="@Icon" Size="Size.Small" />
+	<span>@ChildContent</span>
+</span>
+
+@code {
+	[Parameter] public Severity Severity { get; set; } = Severity.Normal;
+	[Parameter] public RenderFragment? ChildContent { get; set; }
+
+	private string CssSuffix => Severity.ToString().ToLowerInvariant();
+
+	private string Icon => Severity switch
+	{
+		Severity.Success => Icons.Material.Filled.CheckCircle,
+		Severity.Error => Icons.Material.Filled.Cancel,
+		Severity.Warning => Icons.Material.Filled.Warning,
+		Severity.Info => Icons.Material.Filled.Info,
+		_ => Icons.Material.Outlined.Circle,
+	};
+}

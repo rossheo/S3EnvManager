@@ -11,6 +11,7 @@
 @inject IDbBackupAccountService DbBackupAccountService
 @inject IJSRuntime JsRuntime
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 
 <MudPopoverProvider />
 <MudDialogProvider />
@@ -18,11 +19,10 @@
 
 <PageTitle>DB 백업 계정</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-2">DB 백업 계정</MudText>
-<MudText Typo="Typo.body2" Class="mb-2">
+<PageHeader Title="DB 백업 계정">
 	pg_dump 전용 읽기 전용 Postgres 역할입니다 - 계정이 없으면 앱이 처음 기동할 때 자동으로
 	만들고, 이후 재기동해도 그대로 유지됩니다.
-</MudText>
+</PageHeader>
 <MudAlert Severity="Severity.Warning" Class="mb-4">
 	재발급하면 즉시 비밀번호가 바뀝니다(무중단 로테이션 미지원) - pg_dump 자동화가 쓰는
 	비밀번호도 함께 갱신하세요.
@@ -30,42 +30,42 @@
 
 @if (!_loaded)
 {
-	<MudProgressCircular Color="Color.Default" Indeterminate="true" />
+	<LoadingState />
 }
 else if (_info is { } info)
 {
-	<MudPaper Class="pa-4 mb-4" MaxWidth="600px" Style="width: 100%;">
-		<MudStack Row="true" Justify="Justify.SpaceBetween" Class="py-1">
-			<MudText Typo="Typo.body2">사용자명</MudText>
-			<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-				<MudText Typo="Typo.body2" Style="font-family: monospace;">@info.Username</MudText>
+	<MudPaper Class="section-card narrow" Elevation="0" Outlined="true">
+		<MudText Typo="Typo.h6" HtmlTag="h2" Class="section-title">접속 정보</MudText>
+		<dl class="detail-list">
+			<dt>사용자명</dt>
+			<dd>
+				<span class="code-text">@info.Username</span>
 				<MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small"
-					OnClick="@(() => CopyUsernameAsync(info.Username))" title="사용자명 복사" />
-			</MudStack>
-		</MudStack>
-		<MudStack Row="true" Justify="Justify.SpaceBetween" Class="py-1">
-			<MudText Typo="Typo.body2">마지막 회전</MudText>
-			<MudText Typo="Typo.body2">
-				@info.RotatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
-			</MudText>
-		</MudStack>
-
-		<MudStack Row="true" Class="mt-4" Spacing="2">
-			@if (_revealedPassword is null)
-			{
-				<MudButton Variant="Variant.Outlined" OnClick="RevealAsync">비밀번호 보기</MudButton>
-			}
-			else
-			{
-				<MudTextField Value="@_revealedPassword" ReadOnly="true" Style="font-family: monospace;" />
-				<MudButton Variant="Variant.Outlined"
-					StartIcon="@Icons.Material.Filled.ContentCopy"
-					OnClick="CopyAsync">복사</MudButton>
-			}
-			<MudButton Variant="Variant.Filled" Color="Color.Warning" OnClick="RotateNowAsync">
-				지금 재발급
-			</MudButton>
-		</MudStack>
+					OnClick="@(() => CopyUsernameAsync(info.Username))"
+					aria-label="사용자명 복사" title="사용자명 복사" />
+			</dd>
+			<dt>비밀번호</dt>
+			<dd>
+				@if (_revealedPassword is null)
+				{
+					<MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+						StartIcon="@Icons.Material.Filled.Visibility" OnClick="RevealAsync">
+						비밀번호 보기
+					</MudButton>
+				}
+				else
+				{
+					<span class="code-text">@_revealedPassword</span>
+					<MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small"
+						OnClick="CopyAsync" aria-label="비밀번호 복사" title="비밀번호 복사" />
+				}
+			</dd>
+			<dt>마지막 회전</dt>
+			<dd>@info.RotatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</dd>
+		</dl>
+		<MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Warning" OnClick="RotateNowAsync">
+			지금 재발급
+		</MudButton>
 	</MudPaper>
 }
 else
@@ -137,8 +137,10 @@ else
 
 	private async Task RotateNowAsync()
 	{
-		var confirmed = await JsRuntime.InvokeAsync<bool>("confirm",
-			"지금 재발급하면 이전 비밀번호는 즉시 무효화됩니다. pg_dump 자동화가 쓰는 비밀번호도 함께 갱신해야 합니다. 계속할까요?");
+		var confirmed = await DialogService.ConfirmAsync(
+			"DB 백업 계정 재발급",
+			"지금 재발급하면 이전 비밀번호는 즉시 무효화됩니다.\npg_dump 자동화가 쓰는 비밀번호도 함께 갱신해야 합니다.",
+			"재발급", destructive: true);
 		if (!confirmed)
 		{
 			return;

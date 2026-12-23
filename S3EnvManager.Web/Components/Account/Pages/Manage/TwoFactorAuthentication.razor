@@ -8,10 +8,11 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Two-factor authentication (2FA)</PageTitle>
+<PageTitle>2단계 인증</PageTitle>
 
-<MudText Typo="Typo.h6" GutterBottom="true">Two-factor authentication (2FA)</MudText>
-
+<PageHeader Title="2단계 인증">
+	비밀번호와 함께 인증 앱의 코드를 확인해 계정을 보호합니다.
+</PageHeader>
 <StatusMessage />
 
 @if (canTrack)
@@ -20,85 +21,66 @@
 	{
 		if (recoveryCodesLeft == 0)
 		{
-			<MudAlert Variant="Variant.Text" Severity="Severity.Error">
-				You have no recovery codes left.
+			<MudAlert Severity="Severity.Error" Class="mb-4">
+				남은 복구 코드가 없습니다. 복구 코드로 로그인하려면
+				<MudLink Href="Account/Manage/GenerateRecoveryCodes">복구 코드를 새로 만드세요</MudLink>.
 			</MudAlert>
-
-			<MudText Typo="Typo.body1" Class="pt-4">
-				You must
-				<MudLink Href="Account/Manage/GenerateRecoveryCodes">
-					generate a new set of recovery codes
-				</MudLink>
-				before you can log in with a recovery code.
-			</MudText>
-		}
-		else if (recoveryCodesLeft == 1)
-		{
-			<MudAlert Variant="Variant.Text" Severity="Severity.Warning">
-				You have 1 recovery code left.
-			</MudAlert>
-
-			<MudText Typo="Typo.body1" Class="pt-4">
-				You can
-				<MudLink Href="Account/Manage/GenerateRecoveryCodes">
-					generate a new set of recovery codes
-				</MudLink>.
-			</MudText>
 		}
 		else if (recoveryCodesLeft <= 3)
 		{
-			<MudAlert Variant="Variant.Text" Severity="Severity.Warning">
-				You have @recoveryCodesLeft recovery codes left.
+			<MudAlert Severity="Severity.Warning" Class="mb-4">
+				복구 코드가 @(recoveryCodesLeft)개 남았습니다.
+				<MudLink Href="Account/Manage/GenerateRecoveryCodes">복구 코드를 새로 만드세요</MudLink>.
 			</MudAlert>
-
-			<MudText Typo="Typo.body1" Class="pt-4">
-				You should
-				<MudLink Href="Account/Manage/GenerateRecoveryCodes">
-					generate a new set of recovery codes
-				</MudLink>.
-			</MudText>
 		}
+	}
 
-		if (isMachineRemembered)
+	<MudPaper Class="section-card" Elevation="0" Outlined="true">
+		<MudText Typo="Typo.h6" HtmlTag="h2" Class="section-title">현재 상태</MudText>
+		@if (is2faEnabled)
 		{
-			<form style="display: inline-block"
-				  @formname="forget-browser"
-				  @onsubmit="OnSubmitForgetBrowserAsync"
-				  method="post">
-				<AntiforgeryToken />
-
-				<MudStaticButton Variant="Variant.Filled"
-								  Color="Color.Primary"
-								  FullWidth="true"
-								  FormAction="FormAction.Submit">Forget this browser</MudStaticButton>
-			</form>
+			<StatusLabel Severity="Severity.Success">2단계 인증 사용 중</StatusLabel>
+			<div class="button-row mt-4">
+				<MudButton Variant="Variant.Outlined" Color="Color.Primary"
+					Href="Account/Manage/GenerateRecoveryCodes">복구 코드 새로 만들기</MudButton>
+				<MudButton Variant="Variant.Outlined" Color="Color.Error"
+					Href="Account/Manage/Disable2fa">2단계 인증 끄기</MudButton>
+				@if (isMachineRemembered)
+				{
+					<form @formname="forget-browser" @onsubmit="OnSubmitForgetBrowserAsync" method="post">
+						<AntiforgeryToken />
+						<MudStaticButton Variant="Variant.Outlined" Color="Color.Primary"
+							FormAction="FormAction.Submit">이 브라우저 기억하지 않기</MudStaticButton>
+					</form>
+				}
+			</div>
 		}
+		else
+		{
+			<StatusLabel Severity="Severity.Warning">2단계 인증 꺼짐</StatusLabel>
+		}
+	</MudPaper>
 
-		<MudLink Href="Account/Manage/Disable2fa">Disable 2FA</MudLink><br />
-		<MudLink Href="Account/Manage/GenerateRecoveryCodes">Reset recovery codes</MudLink>
-	}
-
-	<MudText Typo="Typo.h6" GutterBottom="true">Authenticator app</MudText>
-
-	@if (!hasAuthenticator)
-	{
-		<MudLink Href="Account/Manage/EnableAuthenticator">Add authenticator app</MudLink><br />
-	}
-	else
-	{
-		<MudLink Href="Account/Manage/EnableAuthenticator">Set up authenticator app</MudLink><br />
-		<MudLink Href="Account/Manage/ResetAuthenticator">Reset authenticator app</MudLink>
-	}
+	<MudPaper Class="section-card" Elevation="0" Outlined="true">
+		<MudText Typo="Typo.h6" HtmlTag="h2" Class="section-title">인증 앱</MudText>
+		<div class="button-row">
+			<MudButton Variant="Variant.Filled" Color="Color.Primary"
+				Href="Account/Manage/EnableAuthenticator">
+				@(hasAuthenticator ? "인증 앱 설정" : "인증 앱 추가")
+			</MudButton>
+			@if (hasAuthenticator)
+			{
+				<MudButton Variant="Variant.Outlined" Color="Color.Error"
+					Href="Account/Manage/ResetAuthenticator">인증 앱 초기화</MudButton>
+			}
+		</div>
+	</MudPaper>
 }
 else
 {
-	<MudAlert Variant="Variant.Text" Severity="Severity.Error">
-		Privacy and cookie policy have not been accepted.
+	<MudAlert Severity="Severity.Error">
+		개인정보 및 쿠키 정책에 동의하지 않았습니다. 동의해야 2단계 인증을 켤 수 있습니다.
 	</MudAlert>
-
-	<MudText Typo="Typo.body1" Class="pt-4">
-		You must accept the policy before you can enable two factor authentication.
-	</MudText>
 }
 
 @code {
@@ -131,8 +113,7 @@ else
 		await SignInManager.ForgetTwoFactorClientAsync();
 
 		RedirectManager.RedirectToCurrentPageWithStatus(
-			"The current browser has been forgotten. When you login again from this browser you will be " +
-			"prompted for your 2fa code.",
+			"이 브라우저를 더 이상 기억하지 않습니다. 다음에 로그인할 때 2단계 인증 코드를 입력해야 합니다.",
 			HttpContext);
 	}
 }

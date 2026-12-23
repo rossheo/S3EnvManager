@@ -16,20 +16,23 @@
 
 <PageTitle>버킷 상태</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">버킷 상태</MudText>
-<MudText Typo="Typo.body2" Class="mb-1">주 저장소 버킷을 시작 시 1회 + 10분마다 재확인합니다.</MudText>
-<MudText Typo="Typo.body2" Class="mb-4">
-	TLS 강제는 자동으로 켜지 않고 감지만 합니다 - 꺼져 있으면 버킷 정책에
-	<code>aws:SecureTransport</code> 조건을 직접 추가하세요.
-</MudText>
+<PageHeader Title="버킷 상태">
+	<p>주 저장소 버킷을 시작할 때 한 번, 이후 10분마다 다시 확인합니다.</p>
+	<p>
+		TLS 강제는 자동으로 켜지 않고 감지만 합니다 - 꺼져 있으면 버킷 정책에
+		<code>aws:SecureTransport</code> 조건을 직접 추가하세요.
+	</p>
+</PageHeader>
 
 @if (_reports.Count == 0)
 {
-	<MudText Typo="Typo.body1">아직 점검된 버킷이 없습니다(주 저장소를 프로비저닝하면 나타납니다).</MudText>
+	<EmptyState Title="아직 점검된 버킷이 없습니다" Icon="@Icons.Material.Outlined.CloudQueue">
+		<MudLink Href="settings/bootstrap">자동 프로비저닝</MudLink>으로 주 저장소를 만들면 나타납니다.
+	</EmptyState>
 }
 else
 {
-	<MudTable Items="_reports" Hover="true" Elevation="0">
+	<MudTable Items="_reports" Breakpoint="Breakpoint.Md" Hover="true" Elevation="0" Outlined="true">
 		<HeaderContent>
 			<MudTh>버킷</MudTh>
 			<MudTh>버저닝</MudTh>
@@ -44,14 +47,15 @@ else
 				<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
 					<span>@context.Bucket</span>
 					<MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small"
-						OnClick="@(() => CopyBucketAsync(context.Bucket))" title="버킷 이름 복사" />
+						OnClick="@(() => CopyBucketAsync(context.Bucket))"
+							aria-label="버킷 이름 복사" title="버킷 이름 복사" />
 				</MudStack>
 			</MudTd>
-			<MudTd DataLabel="버저닝">@StatusIcon(context.VersioningEnabled)</MudTd>
-			<MudTd DataLabel="Public Access Block">@StatusIcon(context.PublicAccessBlocked)</MudTd>
-			<MudTd DataLabel="Object Ownership">@StatusIcon(context.ObjectOwnershipEnforced)</MudTd>
-			<MudTd DataLabel="Lifecycle 규칙">@StatusIcon(context.LifecycleRuleConfigured)</MudTd>
-			<MudTd DataLabel="TLS 강제(감지만)">@StatusIcon(context.TlsEnforced)</MudTd>
+			<MudTd DataLabel="버저닝">@Status(context.VersioningEnabled)</MudTd>
+			<MudTd DataLabel="Public Access Block">@Status(context.PublicAccessBlocked)</MudTd>
+			<MudTd DataLabel="Object Ownership">@Status(context.ObjectOwnershipEnforced)</MudTd>
+			<MudTd DataLabel="Lifecycle 규칙">@Status(context.LifecycleRuleConfigured)</MudTd>
+			<MudTd DataLabel="TLS 강제(감지만)">@Status(context.TlsEnforced)</MudTd>
 			<MudTd DataLabel="마지막 점검">@context.CheckedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</MudTd>
 		</RowTemplate>
 	</MudTable>
@@ -71,13 +75,6 @@ else
 		Snackbar.Add("버킷 이름을 클립보드에 복사했습니다.", Severity.Success);
 	}
 
-	private static RenderFragment StatusIcon(bool ok) => builder =>
-	{
-		builder.OpenComponent<MudIcon>(0);
-		builder.AddAttribute(
-			1, "Icon", ok ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Cancel);
-		builder.AddAttribute(2, "Color", ok ? Color.Success : Color.Error);
-		builder.AddAttribute(3, "Size", Size.Small);
-		builder.CloseComponent();
-	};
+	private static RenderFragment Status(bool ok) =>
+		@<StatusLabel Severity="@(ok ? Severity.Success : Severity.Error)">@(ok ? "정상" : "꺼짐")</StatusLabel>;
 }

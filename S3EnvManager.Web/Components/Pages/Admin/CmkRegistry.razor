@@ -17,6 +17,7 @@
 @inject TimeProvider TimeProvider
 @inject IJSRuntime JsRuntime
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 
 <MudPopoverProvider />
 <MudDialogProvider />
@@ -24,14 +25,15 @@
 
 <PageTitle>CMK 레지스트리</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-2">CMK 레지스트리</MudText>
-<MudText Typo="Typo.body2" Class="mb-1">
-	role(admin/app)별로 CMK를 1~N개 등록하고, 그중 하나만 활성(Active)으로 승격해 새 암호화에 씁니다.
-</MudText>
-<MudText Typo="Typo.body2" Class="mb-2">
-	활성이 아닌 CMK도 과거 데이터 복호화를 위해 등록 상태로 남습니다 - app role CMK는 제거 시
-	의존하는 시크릿을 자동으로 재래핑한 뒤 레지스트리에서 뺍니다.
-</MudText>
+<PageHeader Title="CMK 레지스트리">
+	<p>
+		역할(admin/app)별로 CMK를 여러 개 등록하고, 그중 하나만 활성으로 승격해 새 암호화에 씁니다.
+	</p>
+	<p>
+		활성이 아닌 CMK도 과거 데이터 복호화를 위해 등록 상태로 남습니다 - app role CMK는 제거 시
+		의존하는 시크릿을 자동으로 재래핑한 뒤 레지스트리에서 뺍니다.
+	</p>
+</PageHeader>
 <MudAlert Severity="Severity.Error" Class="mb-4">
 	admin role CMK 제거는 파괴적입니다 - 버킷 버저닝으로 보관된 이전 버전은 그 CMK로만
 	복호화할 수 있어, 제거하면 해당 버전들이 영구히 복구 불가능해집니다(그 버전으로의 롤백이
@@ -40,20 +42,20 @@
 
 @if (_registrations is null)
 {
-	<MudProgressCircular Color="Color.Default" Indeterminate="true" />
+	<LoadingState />
 }
 else
 {
 	@foreach (var role in new[] { CmkRole.Admin, CmkRole.App })
 	{
 		var rows = _registrations.Where(c => c.Role == role).ToList();
-		<MudPaper Class="pa-4 mb-4" MaxWidth="900px">
-			<MudText Typo="Typo.h6" Class="mb-2">@RoleLabel(role) CMK</MudText>
+		<MudPaper Class="section-card" Elevation="0" Outlined="true">
+			<MudText Typo="Typo.h6" HtmlTag="h2" Class="section-title">@RoleLabel(role) CMK</MudText>
 			@if (role == CmkRole.App)
 			{
 				<MudAlert Severity="Severity.Info" Class="mb-3">
 					app CMK를 등록/승격하면 이미 발급된 모든 App 자격증명의 IAM 정책이 자동으로
-					"등록된 app role CMK 전부"로 갱신된다 - 자격증명을 다시 발급할 필요 없다.
+					"등록된 app role CMK 전부"로 갱신됩니다 - 자격증명을 다시 발급할 필요가 없습니다.
 				</MudAlert>
 			}
 
@@ -63,12 +65,12 @@ else
 			}
 			else
 			{
-				<MudTable Items="rows" Hover="true" Elevation="0" Dense="true" Class="mb-3">
+				<MudTable Items="rows" Hover="true" Elevation="0" Outlined="true" Dense="true" Class="mb-3">
 					<HeaderContent>
 						<MudTh>등록일</MudTh>
 						<MudTh>ARN</MudTh>
 						<MudTh>상태</MudTh>
-						<MudTh></MudTh>
+						<MudTh>작업</MudTh>
 					</HeaderContent>
 					<RowTemplate>
 						<MudTd DataLabel="등록일">
@@ -76,30 +78,33 @@ else
 						</MudTd>
 						<MudTd DataLabel="ARN">
 							<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-								<MudText Typo="Typo.body2"
-									Style="font-family: monospace; word-break: break-all;">
-									@context.Arn
-								</MudText>
+								<span class="code-text">@context.Arn</span>
 								<MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small"
-									OnClick="@(() => CopyArnAsync(context.Arn))" title="ARN 복사" />
+									OnClick="@(() => CopyArnAsync(context.Arn))" title="ARN 복사"
+									aria-label="@($"{context.Arn} 복사")" />
 							</MudStack>
 						</MudTd>
 						<MudTd DataLabel="상태">
-							<MudChip T="string"
-								Color="@(context.Status == CmkStatus.Active ? Color.Success : Color.Default)"
-								Size="Size.Small">
-								@(context.Status == CmkStatus.Active ? "Active" : "Secondary")
-							</MudChip>
+							@if (context.Status == CmkStatus.Active)
+							{
+								<StatusLabel Severity="Severity.Success">활성</StatusLabel>
+							}
+							else
+							{
+								<StatusLabel>보조</StatusLabel>
+							}
 						</MudTd>
-						<MudTd>
+						<MudTd DataLabel="작업">
 							@if (context.Status == CmkStatus.Secondary)
 							{
 								<MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
-									Class="mr-1" OnClick="@(() => PromoteAsync(context))">
+									Class="mr-1" OnClick="@(() => PromoteAsync(context))"
+									aria-label="@($"{context.Arn} 활성으로 승격")">
 									활성으로 승격
 								</MudButton>
 								<MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
-									OnClick="@(() => RemoveAsync(context))">
+									OnClick="@(() => RemoveAsync(context))"
+									aria-label="@($"{context.Arn} 제거")">
 									제거
 								</MudButton>
 							}
@@ -108,15 +113,16 @@ else
 				</MudTable>
 			}
 
-			<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-3"
-				Disabled="@_creating[role]" OnClick="@(() => CreateAsync(role))">
+			<MudButton Variant="Variant.Filled" Color="Color.Primary"
+				StartIcon="@Icons.Material.Filled.Add" Disabled="@_creating[role]"
+				aria-label="@($"새 {RoleLabel(role)} CMK 생성")" OnClick="@(() => CreateAsync(role))">
 				@(_creating[role] ? "생성 중..." : "새 CMK 생성")
 			</MudButton>
 		</MudPaper>
 	}
 
-	<MudPaper Class="pa-4 mb-4" MaxWidth="900px">
-		<MudText Typo="Typo.h6" Class="mb-2">Decrypt 캐시</MudText>
+	<MudPaper Class="section-card" Elevation="0" Outlined="true">
+		<MudText Typo="Typo.h6" HtmlTag="h2" Class="section-title">Decrypt 캐시</MudText>
 		<MudText Typo="Typo.body2" Class="mb-3">
 			같은 ciphertext blob을 반복 Decrypt하는 호출을 최대 6시간까지 캐싱해 KMS 호출을 줄입니다.
 			CMK 비활성화·kms:Decrypt 회수 같은 사고 대응 직후에는, 그 반영이 캐시 TTL만큼 늦어질 수
@@ -187,8 +193,8 @@ else
 
 	private async Task PromoteAsync(CmkRegistration registration)
 	{
-		var confirmed = await JsRuntime.InvokeAsync<bool>(
-			"confirm", $"이 CMK를 활성으로 승격할까요?\n{registration.Arn}");
+		var confirmed = await DialogService.ConfirmAsync(
+			"CMK 승격", $"이 CMK를 활성으로 승격할까요?\n\n{registration.Arn}", "승격");
 		if (!confirmed)
 		{
 			return;
@@ -234,7 +240,8 @@ else
 			  registration.Arn + costLine
 			: $"이 CMK를 제거할까요? 이 CMK로 감싼 시크릿은 현재 활성 CMK로 자동 재래핑됩니다." + awsKeyDeletionNote +
 			  $"\n{registration.Arn}" + costLine;
-		var confirmed = await JsRuntime.InvokeAsync<bool>("confirm", confirmMessage);
+		var confirmed = await DialogService.ConfirmAsync(
+			"CMK 제거", confirmMessage, "제거", destructive: true);
 		if (!confirmed)
 		{
 			return;
@@ -255,9 +262,10 @@ else
 
 	private async Task ClearDecryptCacheAsync()
 	{
-		var confirmed = await JsRuntime.InvokeAsync<bool>(
-			"confirm",
-			"Decrypt 캐시를 비울까요? 이후 첫 조회들은 다시 KMS를 호출하므로 일시적으로 호출량이 늘어납니다.");
+		var confirmed = await DialogService.ConfirmAsync(
+			"Decrypt 캐시 비우기",
+			"Decrypt 캐시를 비울까요?\n이후 첫 조회들은 다시 KMS를 호출하므로 일시적으로 호출량이 늘어납니다.",
+			"비우기");
 		if (!confirmed)
 		{
 			return;
