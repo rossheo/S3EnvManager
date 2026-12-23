@@ -146,7 +146,7 @@ S3EnvManager.slnx
 
 ### 요구 사항
 
-- .NET 10 SDK
+- .NET 10 SDK 정식 버전(`global.json`으로 고정 - RC나 .NET 11 SDK만 있으면 `dotnet` 명령이 실패한다)
 - Docker(로컬 Postgres 컨테이너용, Aspire가 자동으로 띄운다)
 - AWS 계정 (S3/IAM/KMS) — 로컬 개발도 실제 AWS를 대상으로 한다.
 
