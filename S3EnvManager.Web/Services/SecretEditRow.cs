@@ -11,6 +11,29 @@ public sealed class SecretEditRow
 	public DateTime? ExpiresAt { get; set; }
 	public Guid? SharedSecretReferenceId { get; set; }
 
+	/// <summary>값이나 만료일이 저장본과 다른 키의 수. 참조 키의 만료일은 공유 시크릿이 관리하므로
+	/// 비교하지 않는다.</summary>
+	public static Int32 CountChangedKeys(
+		IEnumerable<SecretEditRow> rows,
+		IReadOnlyDictionary<string, string> baseValues,
+		IReadOnlyDictionary<string, DateTime?> baseExpirations)
+	{
+		// 키 중복 시 ToDictionary는 예외를 던지므로(편집 중 일시적으로 겹칠 수 있음), 여기서는
+		// 마지막 행으로 덮어써 렌더가 죽지 않게만 한다 - 중복 검증은 "저장" 시 따로 한다.
+		var current = new Dictionary<string, SecretEditRow>();
+		foreach (var row in rows.Where(r => r.Key.Length > 0))
+		{
+			current[row.Key] = row;
+		}
+
+		return current.Keys.Union(baseValues.Keys).Count(key =>
+			!current.TryGetValue(key, out var row) ||
+			!baseValues.TryGetValue(key, out var baseValue) ||
+			row.Value != baseValue ||
+			(!row.SharedSecretReferenceId.HasValue &&
+				row.ExpiresAt?.Date != baseExpirations.GetValueOrDefault(key)));
+	}
+
 	/// <summary>고급 편집 텍스트를 현재 행에 반영한 새 행 목록을 만든다. 텍스트는 만료일과 공유 시크릿
 	/// 참조를 담지 못하므로 같은 이름의 기존 행에서 이어받는다.</summary>
 	public static List<SecretEditRow> ApplyText(

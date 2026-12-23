@@ -250,7 +250,7 @@ public sealed class S3EnvManagerConfigurationProvider : ConfigurationProvider, I
 			}
 			// 평문이 아니라 sops로 암호화된 원본 그대로 캐싱한다 - 디스크 탈취에도 안전해야
 			// 한다는 전제를 이 캐시 파일에도 유지한다.
-			await File.WriteAllTextAsync(_localCachePath, encryptedContent, cancellationToken)
+			await LocalCacheFile.WriteAsync(_localCachePath, encryptedContent, cancellationToken)
 				.ConfigureAwait(false);
 		}
 		catch (Exception ex)

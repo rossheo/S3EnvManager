@@ -39,13 +39,14 @@ public sealed class DbBackupAccountService(
 			return;
 		}
 
-		await CreateOrRotateAsync(cancellationToken).ConfigureAwait(false);
+		await CreateOrRotateAsync(actorUserId: null, cancellationToken).ConfigureAwait(false);
 	}
 
-	public Task RotateNowAsync(CancellationToken cancellationToken = default) =>
-		CreateOrRotateAsync(cancellationToken);
+	public Task RotateNowAsync(
+		string? actorUserId = null, CancellationToken cancellationToken = default) =>
+		CreateOrRotateAsync(actorUserId, cancellationToken);
 
-	private async Task CreateOrRotateAsync(CancellationToken cancellationToken)
+	private async Task CreateOrRotateAsync(string? actorUserId, CancellationToken cancellationToken)
 	{
 		// admin CMK가 없으면 비밀번호를 암호화 저장할 수 없으니 아예 건너뛴다 - 역할/비밀번호를
 		// 만들어놓고 저장 못 하면 운영자가 영영 알 수 없게 된다.
@@ -94,7 +95,7 @@ public sealed class DbBackupAccountService(
 				.ConfigureAwait(false);
 			try
 			{
-				await ApplyPasswordAsync(password, ciphertext, dataKeyId, cancellationToken)
+				await ApplyPasswordAsync(password, ciphertext, dataKeyId, actorUserId, cancellationToken)
 					.ConfigureAwait(false);
 				await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 			}
@@ -108,7 +109,8 @@ public sealed class DbBackupAccountService(
 	}
 
 	private async Task ApplyPasswordAsync(
-		string password, byte[] ciphertext, Guid dataKeyId, CancellationToken cancellationToken)
+		string password, byte[] ciphertext, Guid dataKeyId, string? actorUserId,
+		CancellationToken cancellationToken)
 	{
 		// SQL 텍스트는 EF 로그/트레이싱/Postgres 서버 로그에 그대로 남으므로 평문 대신 SCRAM verifier를
 		// 보낸다(psql의 \password와 같은 방식 - 서버는 이 형식을 다시 해시하지 않고 그대로 저장한다).
@@ -142,7 +144,7 @@ public sealed class DbBackupAccountService(
 		}
 		await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-		await auditLogger.LogAsync(AuditEventTypes.DbBackupAccountRotated, actorUserId: null, appId: null,
+		await auditLogger.LogAsync(AuditEventTypes.DbBackupAccountRotated, actorUserId, appId: null,
 			details: System.Text.Json.JsonSerializer.Serialize(
 				new { username = RoleName }, AuditJsonOptions.Default),
 			cancellationToken).ConfigureAwait(false);

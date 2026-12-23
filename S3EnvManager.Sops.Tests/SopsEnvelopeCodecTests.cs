@@ -108,7 +108,7 @@ public class SopsEnvelopeCodecTests
 	// 않으므로) 여전히 성공해야 하고, VerifyTrailer 버전만 이를 잡아내야 한다. 이 대비가 트레일러
 	// 검증이 실제로 그 트레일러를 확인하고 있다는 것을 증명한다(값 비교만으로 우연히 통과한 게 아님).
 	[Fact]
-	public async Task DecryptWithDataKeyAndVerifyTrailer_TamperedAdminArn_ThrowsEvenThoughValuesAndMacAreIntact()
+	public async Task DecryptWithDataKeyAndVerifyTrailer_TamperedAdminArn_ThrowsEvenIfMacIsIntact()
 	{
 		var kms = new FakeKmsKeyOperations();
 		var original = new Dictionary<string, string> { ["FOO"] = "bar" };

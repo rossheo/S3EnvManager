@@ -146,7 +146,8 @@ else
 
 		try
 		{
-			await DbBackupAccountService.RotateNowAsync();
+			var actorUserId = await GetCurrentUserIdAsync();
+			await DbBackupAccountService.RotateNowAsync(actorUserId);
 			await ReloadAsync();
 			Snackbar.Add("재발급했습니다.", Severity.Success);
 		}

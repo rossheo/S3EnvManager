@@ -11,7 +11,8 @@ public static class AppPurgeService
 	public static async Task PurgeEligibleAppsAsync(
 		ApplicationDbContext db, ISecretObjectStore store,
 		IPrimaryStorageSettingsStore primaryStorageSettingsStore,
-		IAuditLogger auditLogger, TimeProvider timeProvider, CancellationToken cancellationToken = default)
+		IAuditLogger auditLogger, TimeProvider timeProvider, ILogger logger,
+		CancellationToken cancellationToken = default)
 	{
 		var cutoff = timeProvider.GetUtcNow() - RetentionPeriod;
 
@@ -30,7 +31,8 @@ public static class AppPurgeService
 
 		foreach (var appId in eligibleAppIds)
 		{
-			await PurgeOneAsync(db, store, bucket, appId, auditLogger, timeProvider, cancellationToken)
+			await PurgeOneAsync(
+				db, store, bucket, appId, auditLogger, timeProvider, logger, cancellationToken)
 				.ConfigureAwait(false);
 		}
 	}
@@ -39,7 +41,8 @@ public static class AppPurgeService
 	// 갱신 경쟁을 막기 위해 App 하나씩 행 잠금으로 감싼다.
 	private static async Task PurgeOneAsync(
 		ApplicationDbContext db, ISecretObjectStore store, string bucket, Guid appId,
-		IAuditLogger auditLogger, TimeProvider timeProvider, CancellationToken cancellationToken)
+		IAuditLogger auditLogger, TimeProvider timeProvider, ILogger logger,
+		CancellationToken cancellationToken)
 	{
 		// NpgsqlRetryingExecutionStrategy는 수동 트랜잭션을 재시도 단위 밖에서 여는 것을 허용하지
 		// 않으므로 시작~커밋 전체를 delegate 안에 넣는다.
@@ -86,8 +89,11 @@ public static class AppPurgeService
 
 				await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 			}
-			catch (Exception) when (!cancellationToken.IsCancellationRequested)
+			catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
 			{
+				logger.LogWarning(ex,
+					"삭제된 App '{AppName}'({AppId})의 시크릿 정리에 실패했습니다. 다음 주기에 다시 시도합니다.",
+					app.Name, appId);
 				// 이 App은 다음 주기에 재시도한다 - 나머지 App 처리를 막지 않는다.
 				await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
 			}

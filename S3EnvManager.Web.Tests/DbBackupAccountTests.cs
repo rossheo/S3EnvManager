@@ -320,7 +320,7 @@ public class DbBackupAccountTests
 	}
 
 	[Fact]
-	public async Task RevealCurrentPasswordAsync_LogsWhoRevealedIt()
+	public async Task RevealAndRotate_LogWhoDidIt()
 	{
 		if (!await IsEnvironmentAvailableAsync())
 		{
@@ -340,8 +340,11 @@ public class DbBackupAccountTests
 
 		var actorUserId = "user-" + Guid.NewGuid().ToString("N")[..8];
 		await service.RevealCurrentPasswordAsync(actorUserId);
+		await service.RotateNowAsync(actorUserId);
 
 		await using var verifyDb = CreateDbContext();
+		Assert.Equal(1, await verifyDb.AuditLogs.CountAsync(a =>
+			a.EventType == AuditEventTypes.DbBackupAccountRotated && a.ActorUserId == actorUserId));
 		var revealLog = await verifyDb.AuditLogs.SingleAsync(a =>
 			a.EventType == AuditEventTypes.DbBackupAccountPasswordRevealed && a.ActorUserId == actorUserId);
 		Assert.Contains(info!.Username, revealLog.Details, StringComparison.Ordinal);

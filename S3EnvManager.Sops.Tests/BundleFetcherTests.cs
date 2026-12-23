@@ -67,7 +67,7 @@ public class BundleFetcherTests
 	}
 
 	[Fact]
-	public async Task FetchAsync_BaseMissing_WithAllowMissingBundle_AndNoOverwrite_ReturnsEmptyWithoutWarning()
+	public async Task FetchAsync_NoBundles_WithAllowMissingBundle_ReturnsEmptyWithoutWarning()
 	{
 		var kms = new FakeKmsKeyOperations();
 		var store = new FakeBundleObjectStore();

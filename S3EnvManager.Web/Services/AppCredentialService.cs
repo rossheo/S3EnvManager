@@ -105,13 +105,22 @@ public sealed class AppCredentialService(
 			.OrderByDescending(c => c.IssuedAt)
 			.ToListAsync(cancellationToken);
 
-	public async Task<string> RevealAsync(Guid credentialId, CancellationToken cancellationToken = default)
+	public async Task<string> RevealAsync(
+		Guid credentialId, string? actorUserId = null, CancellationToken cancellationToken = default)
 	{
 		var credential = await db.AppCredentials.AsNoTracking()
 			.SingleAsync(c => c.Id == credentialId, cancellationToken).ConfigureAwait(false);
-		return await secretKeyCipher.DecryptAsync(
+		var secretAccessKey = await secretKeyCipher.DecryptAsync(
 			credential.EncryptedSecretKey, credential.DataKeyId, cancellationToken)
 			.ConfigureAwait(false);
+
+		// 기록에 실패하면 값도 돌려주지 않는다 - 흔적 없는 열람이 없어야 한다.
+		var details = System.Text.Json.JsonSerializer.Serialize(
+			new { accessKeyId = credential.AccessKeyId }, AuditJsonOptions.Default);
+		await auditLogger.LogAsync(
+			AuditEventTypes.CredentialRevealed, actorUserId, credential.AppId, details, cancellationToken)
+			.ConfigureAwait(false);
+		return secretAccessKey;
 	}
 
 	public async Task RevokeAsync(

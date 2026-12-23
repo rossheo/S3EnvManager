@@ -14,7 +14,7 @@ public class AwsAutoProvisioningServiceTests
 		"Host=localhost;Port=55432;Database=s3envmanagerdb;Username=postgres;Password=postgres";
 
 	[Fact]
-	public async Task EnsureProvisionedAsync_ProvisionsEverythingFromAdminCredentialAlone_AndSecondRunIsIdempotent()
+	public async Task EnsureProvisionedAsync_NeedsOnlyAdminCredential_AndSecondRunIsIdempotent()
 	{
 		if (!await IsEnvironmentAvailableAsync())
 		{

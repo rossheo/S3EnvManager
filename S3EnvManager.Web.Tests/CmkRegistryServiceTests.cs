@@ -271,7 +271,7 @@ public class CmkRegistryServiceTests
 	}
 
 	[Fact]
-	public async Task RemoveAsync_AdminRole_RewrapsCurrentVersion_DeletesDependentNoncurrentVersions_AndRewrapsDataKeyGenerations()
+	public async Task RemoveAsync_AdminRole_RewrapsCurrentAndDataKeys_DeletesNoncurrentVersions()
 	{
 		if (!await IsEnvironmentAvailableAsync())
 		{

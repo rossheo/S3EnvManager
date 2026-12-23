@@ -17,6 +17,6 @@ public sealed class AppPurgeBackgroundService(
 		var auditLogger = services.GetRequiredService<IAuditLogger>();
 		return AppPurgeService.PurgeEligibleAppsAsync(
 			db, store, primaryStorageSettingsStore, auditLogger,
-			services.GetRequiredService<TimeProvider>(), cancellationToken);
+			services.GetRequiredService<TimeProvider>(), logger, cancellationToken);
 	}
 }

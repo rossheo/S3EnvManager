@@ -74,7 +74,7 @@ public class AuditLoggingTests
 	}
 
 	[Fact]
-	public async Task CredentialIssueAndRevoke_AreLogged()
+	public async Task CredentialIssueRevealAndRevoke_AreLogged()
 	{
 		if (!await IsEnvironmentAvailableAsync())
 		{
@@ -104,9 +104,15 @@ public class AuditLoggingTests
 		var actorUserId = "user-" + Guid.NewGuid().ToString("N")[..8];
 
 		var (credential, _) = await credentialService.IssueAsync(app.Id, actorUserId);
+		var revealed = await credentialService.RevealAsync(credential.Id, actorUserId);
 		await credentialService.RevokeAsync(credential.Id, actorUserId);
 
 		await using var verifyDb = CreateDbContext();
+		var revealedLog = await verifyDb.AuditLogs
+			.SingleAsync(a => a.EventType == AuditEventTypes.CredentialRevealed && a.AppId == app.Id);
+		Assert.Equal(actorUserId, revealedLog.ActorUserId);
+		Assert.Contains(credential.AccessKeyId, revealedLog.Details);
+		Assert.DoesNotContain(revealed, revealedLog.Details);
 		var issuedLog = await verifyDb.AuditLogs
 			.SingleAsync(a => a.EventType == AuditEventTypes.CredentialIssued && a.AppId == app.Id);
 		Assert.Equal(actorUserId, issuedLog.ActorUserId);

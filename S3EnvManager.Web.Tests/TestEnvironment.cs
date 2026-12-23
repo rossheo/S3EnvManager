@@ -16,6 +16,8 @@ internal static class TestEnvironment
 	private const string PostgresConnectionString =
 		"Host=localhost;Port=55432;Database=s3envmanagerdb;Username=postgres;Password=postgres";
 
+	private const string RequirePostgresVariable = "S3ENVMANAGER_TESTS_REQUIRE_POSTGRES";
+
 	private static readonly Task<bool> Available = CheckAndResetAsync();
 
 	public static Task<bool> IsPostgresAvailableAsync() => Available;
@@ -27,7 +29,8 @@ internal static class TestEnvironment
 			await using var connection = new NpgsqlConnection(PostgresConnectionString);
 			await connection.OpenAsync();
 		}
-		catch
+		// 접속 실패는 DB 테스트를 조용히 통과시키므로, CI처럼 반드시 돌아야 하는 곳에서는 실패로 만든다.
+		catch when (Environment.GetEnvironmentVariable(RequirePostgresVariable) != "true")
 		{
 			return false;
 		}

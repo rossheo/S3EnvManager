@@ -473,8 +473,7 @@ public sealed class SecretBundleService(
 			.Where(c => c.Role == role && c.Status == CmkStatus.Active)
 			.Select(c => c.Arn)
 			.SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-		return arn ?? throw new InvalidOperationException(
-			$"{role} role의 활성 CMK가 등록되어 있지 않습니다. 관리자가 먼저 CMK를 등록해야 합니다.");
+		return arn ?? throw new ActiveCmkMissingException(role);
 	}
 
 	private async Task<string> GetPrimaryBucketAsync(CancellationToken cancellationToken)

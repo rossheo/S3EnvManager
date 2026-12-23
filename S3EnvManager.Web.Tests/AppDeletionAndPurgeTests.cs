@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using S3EnvManager.Database;
 using S3EnvManager.Database.Models;
 using S3EnvManager.Sops;
@@ -106,6 +108,63 @@ public class AppDeletionAndPurgeTests
 	}
 
 	[Fact]
+	public async Task PurgeEligibleAppsAsync_LogsFailure_AndLeavesAppForRetry()
+	{
+		if (!await IsEnvironmentAvailableAsync())
+		{
+			return;
+		}
+
+		await using var db = CreateDbContext();
+		await new PrimaryStorageSettingsStore(CreateDbContext(), TimeProvider.System)
+			.SaveAsync(null, TestBucket);
+		var app = new App
+		{
+			Id = Guid.NewGuid(),
+			Name = "purge-fail-" + Guid.NewGuid().ToString("N")[..8],
+			CreatedAt = DateTimeOffset.UtcNow.AddDays(-100),
+			DeletedAt = DateTimeOffset.UtcNow.AddDays(-61),
+		};
+		app.Envs.Add(new Env { Id = Guid.NewGuid(), AppId = app.Id, Name = EnvName.Dev });
+		db.Apps.Add(app);
+		await db.SaveChangesAsync();
+
+		var store = new FakeSecretObjectStore { FailDeletes = true };
+		var logger = new RecordingLogger();
+		Task PurgeAsync() => AppPurgeService.PurgeEligibleAppsAsync(
+			CreateDbContext(), store,
+			new PrimaryStorageSettingsStore(CreateDbContext(), TimeProvider.System),
+			new AuditLogger(CreateDbContext(), TimeProvider.System), TimeProvider.System, logger);
+
+		await PurgeAsync();
+		Assert.Contains(logger.Warnings, w => w.Contains(app.Name, StringComparison.Ordinal));
+		Assert.Null((await db.Apps.AsNoTracking().SingleAsync(a => a.Id == app.Id)).PurgedAt);
+
+		store.FailDeletes = false;
+		await PurgeAsync();
+		Assert.NotNull((await db.Apps.AsNoTracking().SingleAsync(a => a.Id == app.Id)).PurgedAt);
+	}
+
+	private sealed class RecordingLogger : ILogger
+	{
+		public List<string> Warnings { get; } = [];
+
+		public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+		public bool IsEnabled(LogLevel logLevel) => true;
+
+		public void Log<TState>(
+			LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+			Func<TState, Exception?, string> formatter)
+		{
+			if (logLevel == LogLevel.Warning && exception is not null)
+			{
+				Warnings.Add(formatter(state, exception));
+			}
+		}
+	}
+
+	[Fact]
 	public async Task PurgeEligibleAppsAsync_DeletesObjects_OnlyAfterRetentionPeriod_AndMarksPurgedAt()
 	{
 		if (!await IsEnvironmentAvailableAsync())
@@ -150,7 +209,8 @@ public class AppDeletionAndPurgeTests
 		await AppPurgeService.PurgeEligibleAppsAsync(
 			CreateDbContext(), store,
 			new PrimaryStorageSettingsStore(CreateDbContext(), TimeProvider.System),
-			new AuditLogger(CreateDbContext(), TimeProvider.System), TimeProvider.System);
+			new AuditLogger(CreateDbContext(), TimeProvider.System), TimeProvider.System,
+			NullLogger.Instance);
 		Assert.NotNull(await store.GetCurrentAsync(TestBucket, objectKey));
 		await using (var verifyDb1 = CreateDbContext())
 		{
@@ -162,7 +222,8 @@ public class AppDeletionAndPurgeTests
 		await AppPurgeService.PurgeEligibleAppsAsync(
 			CreateDbContext(), store,
 			new PrimaryStorageSettingsStore(CreateDbContext(), TimeProvider.System),
-			new AuditLogger(CreateDbContext(), TimeProvider.System), TimeProvider.System);
+			new AuditLogger(CreateDbContext(), TimeProvider.System), TimeProvider.System,
+			NullLogger.Instance);
 		Assert.Null(await store.GetCurrentAsync(TestBucket, objectKey));
 		Assert.Null(await store.GetCurrentAsync(TestBucket, overwriteObjectKey));
 		await using (var verifyDb2 = CreateDbContext())

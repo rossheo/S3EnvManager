@@ -19,6 +19,9 @@ public sealed class FakeSecretObjectStore : ISecretObjectStore
 	/// <summary>true면 특정 버전 읽기가 일시 오류처럼 실패한다.</summary>
 	public bool FailVersionReads { get; set; }
 
+	/// <summary>true면 삭제가 일시 오류처럼 실패한다.</summary>
+	public bool FailDeletes { get; set; }
+
 	private readonly Dictionary<(string Bucket, string Key), List<VersionEntry>> objects = [];
 
 	private List<VersionEntry> VersionsFor(string bucket, string key)
@@ -89,6 +92,10 @@ public sealed class FakeSecretObjectStore : ISecretObjectStore
 
 	public Task DeleteAsync(string bucket, string key, CancellationToken cancellationToken = default)
 	{
+		if (FailDeletes)
+		{
+			throw new IOException("S3 일시 오류 흉내");
+		}
 		VersionsFor(bucket, key).Clear();
 		return Task.CompletedTask;
 	}

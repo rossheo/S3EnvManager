@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using S3EnvManager.Database;
 using S3EnvManager.Web.Services;
 
@@ -55,7 +54,7 @@ public class DataProtectionCertificateRotationInfraTests
 	}
 
 	[Fact]
-	public async Task RotateIfDueAsync_IssuesNewGeneration_WhenActiveCertificateIsNearExpiry_AndUpdatesCacheAndAudit()
+	public async Task RotateIfDueAsync_NearExpiry_IssuesNewGeneration_AndUpdatesCacheAndAudit()
 	{
 		if (!await IsPostgresAvailableAsync())
 		{
@@ -73,7 +72,10 @@ public class DataProtectionCertificateRotationInfraTests
 			db, options.Password!, options.ValidityYears, TimeProvider.System);
 		var row = await db.DataProtectionCertificates.SingleAsync(c => c.Thumbprint == issued.Thumbprint);
 		await db.Database.ExecuteSqlInterpolatedAsync(
-			$"UPDATE \"DataProtectionCertificates\" SET \"NotAfter\" = {DateTimeOffset.UtcNow.AddDays(30)} WHERE \"Id\" = {row.Id}");
+			$"""
+				UPDATE "DataProtectionCertificates" SET "NotAfter" = {DateTimeOffset.UtcNow.AddDays(30)}
+				WHERE "Id" = {row.Id}
+				""");
 
 		var outcome = await DataProtectionCertificateRotationService.RotateIfDueAsync(
 			CreateDbContext(), options, cache, auditLogger, TimeProvider.System);
@@ -96,19 +98,7 @@ public class DataProtectionCertificateRotationInfraTests
 	private static async Task ClearAllCertificatesAsync(ApplicationDbContext db) =>
 		await db.Database.ExecuteSqlRawAsync("DELETE FROM \"DataProtectionCertificates\"");
 
-	private static async Task<bool> IsPostgresAvailableAsync()
-	{
-		try
-		{
-			await using var connection = new NpgsqlConnection(PostgresConnectionString);
-			await connection.OpenAsync();
-			return true;
-		}
-		catch
-		{
-			return false;
-		}
-	}
+	private static Task<bool> IsPostgresAvailableAsync() => TestEnvironment.IsPostgresAvailableAsync();
 
 	private static ApplicationDbContext CreateDbContext() =>
 		new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(PostgresConnectionString).Options);

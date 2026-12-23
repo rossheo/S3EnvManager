@@ -10,7 +10,8 @@ public interface IAppCredentialService
 
 	Task<List<AppCredential>> ListAsync(Guid appId, CancellationToken cancellationToken = default);
 
-	Task<string> RevealAsync(Guid credentialId, CancellationToken cancellationToken = default);
+	Task<string> RevealAsync(
+		Guid credentialId, string? actorUserId = null, CancellationToken cancellationToken = default);
 
 	Task RevokeAsync(
 		Guid credentialId, string? actorUserId = null, CancellationToken cancellationToken = default);

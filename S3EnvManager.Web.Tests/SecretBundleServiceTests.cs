@@ -165,6 +165,15 @@ public class SecretBundleServiceTests
 		Assert.Equal("from-b", realConflict.Theirs);
 	}
 
+	// 화면이 이 타입으로 "CMK 미등록" 안내와 다른 저장 오류를 구분한다.
+	[Fact]
+	public void ActiveCmkMissingException_CarriesRole()
+	{
+		var exception = new ActiveCmkMissingException(CmkRole.App);
+		Assert.Equal(CmkRole.App, exception.Role);
+		Assert.StartsWith("App role", exception.Message);
+	}
+
 	[Fact]
 	public async Task ListHistoryAsync_ReturnsEmptyList_WhenBundleNeverSaved()
 	{
@@ -182,7 +191,7 @@ public class SecretBundleServiceTests
 	}
 
 	[Fact]
-	public async Task ListHistoryAsync_ReturnsNewestFirst_AndLoadVersionAsync_DecryptsEachVersionToItsOwnValues()
+	public async Task ListHistoryAsync_ReturnsNewestFirst_AndLoadVersionAsync_DecryptsEachVersion()
 	{
 		if (!await IsEnvironmentAvailableAsync())
 		{

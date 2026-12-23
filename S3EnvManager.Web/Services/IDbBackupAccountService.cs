@@ -9,7 +9,7 @@ public interface IDbBackupAccountService
 	// 최초 설치 시에만 생성한다 - 재기동만으로 비밀번호가 바뀌면 pg_dump가 stale한 값을 쓰게 된다.
 	Task EnsureAsync(CancellationToken cancellationToken = default);
 
-	Task RotateNowAsync(CancellationToken cancellationToken = default);
+	Task RotateNowAsync(string? actorUserId = null, CancellationToken cancellationToken = default);
 
 	Task<DbBackupAccountInfo?> GetCurrentAsync(CancellationToken cancellationToken = default);
 

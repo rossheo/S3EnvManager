@@ -89,14 +89,18 @@ public static class Extensions
 
 	public static WebApplication MapDefaultEndpoints(this WebApplication app)
 	{
-		// non-development 환경에 헬스체크 엔드포인트 노출은 보안 영향이 있다: https://aka.ms/aspire/healthchecks
+		// /alive는 운영 환경의 probe가 쓸 수 있게 모든 환경에 연다 - 프로세스 응답 여부만 보고 외부
+		// 의존성은 부르지 않는다.
+		app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
+		{
+			Predicate = r => r.Tags.Contains("live")
+		});
+
+		// /health는 DB까지 확인하므로 익명 요청이 부하와 내부 상태 노출로 이어질 수 있어 개발 환경에서만
+		// 연다: https://aka.ms/aspire/healthchecks
 		if (app.Environment.IsDevelopment())
 		{
 			app.MapHealthChecks(HealthEndpointPath);
-			app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
-			{
-				Predicate = r => r.Tags.Contains("live")
-			});
 		}
 
 		return app;

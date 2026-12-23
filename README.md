@@ -187,7 +187,9 @@ dotnet test S3EnvManager.Sops.Tests
 ```
 
 `*InfraTests.cs`로 끝나는 테스트는 실제 Postgres(`localhost:55432`)가 필요하다 — mocking
-대신 실제 인프라로 검증하는 것을 원칙으로 한다.
+대신 실제 인프라로 검증하는 것을 원칙으로 한다. Postgres에 접속하지 못하면 DB 테스트는
+아무것도 확인하지 않고 통과한다 — `S3ENVMANAGER_TESTS_REQUIRE_POSTGRES=true`를 설정하면 대신
+실패한다(CI는 배포 전에 이 설정으로 테스트를 돌린다).
 
 > **테스트는 대상 DB를 파괴적으로 다룬다.** "role당 활성 CMK 하나" 같은 전역 전제를 만들려고
 > `CmkRegistrations`/`DataKeyGenerations`/`AppCredentials`/`SharedSecrets` 등을 통째로

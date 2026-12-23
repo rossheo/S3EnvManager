@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 using S3EnvManager.Database;
 using S3EnvManager.Web.Services;
 
@@ -339,19 +338,7 @@ public class UserRoleServiceInfraTests
 		return user;
 	}
 
-	private static async Task<bool> IsPostgresAvailableAsync()
-	{
-		try
-		{
-			await using var connection = new NpgsqlConnection(PostgresConnectionString);
-			await connection.OpenAsync();
-			return true;
-		}
-		catch
-		{
-			return false;
-		}
-	}
+	private static Task<bool> IsPostgresAvailableAsync() => TestEnvironment.IsPostgresAvailableAsync();
 
 	private static ServiceProvider BuildServiceProvider()
 	{

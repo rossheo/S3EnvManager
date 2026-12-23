@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using S3EnvManager.Database;
 using S3EnvManager.Database.Models;
 using S3EnvManager.Sops;
@@ -353,7 +354,7 @@ public class SharedSecretReferenceServiceTests
 			await db.SaveChangesAsync();
 			await AppPurgeService.PurgeEligibleAppsAsync(
 				db, fixture.Store, new PrimaryStorageSettingsStore(db, TimeProvider.System),
-				new AuditLogger(db, TimeProvider.System), TimeProvider.System);
+				new AuditLogger(db, TimeProvider.System), TimeProvider.System, NullLogger.Instance);
 		}
 		var key = $"{app.Name}/dev.env";
 		Assert.Null(await fixture.Store.GetCurrentAsync(TestBucket, key));

@@ -17,6 +17,7 @@ public static class AuditEventTypes
 	public const string UserRoleChanged = "UserRoleChanged";
 	public const string UserLockoutChanged = "UserLockoutChanged";
 	public const string CredentialIssued = "CredentialIssued";
+	public const string CredentialRevealed = "CredentialRevealed";
 	public const string CredentialRevoked = "CredentialRevoked";
 	public const string BucketSelfHealed = "BucketSelfHealed";
 	public const string CmkRegistered = "CmkRegistered";
